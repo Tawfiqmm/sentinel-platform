@@ -29,3 +29,32 @@ export const channels = mysqlTable("channels", {
 
 export type Channel = typeof channels.$inferSelect;
 export type InsertChannel = typeof channels.$inferInsert;
+
+export const marketStreams = mysqlTable("market_streams", {
+  id: int("id").autoincrement().primaryKey(),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  type: mysqlEnum("type", ["tradingview", "youtube"]).notNull().default("tradingview"),
+  /** For tradingview: symbol like "NASDAQ:AAPL". For youtube: video ID */
+  symbol: varchar("symbol", { length: 255 }).notNull(),
+  position: int("position").notNull().default(1),
+  isActive: boolean("isActive").notNull().default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type MarketStream = typeof marketStreams.$inferSelect;
+export type InsertMarketStream = typeof marketStreams.$inferInsert;
+
+export const xAccounts = mysqlTable("x_accounts", {
+  id: int("id").autoincrement().primaryKey(),
+  username: varchar("username", { length: 100 }).notNull(),
+  displayName: varchar("displayName", { length: 255 }),
+  position: int("position").notNull().default(1),
+  isActive: boolean("isActive").notNull().default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type XAccount = typeof xAccounts.$inferSelect;
+export type InsertXAccount = typeof xAccounts.$inferInsert;
