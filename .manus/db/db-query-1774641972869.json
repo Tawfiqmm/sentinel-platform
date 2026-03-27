@@ -1,0 +1,9 @@
+{
+  "query": "\nUPDATE `channels` SET\n  `youtubeUrl` = 'https://www.youtube.com/watch?v=Ap-UM1O9RBU',\n  `videoId` = 'Ap-UM1O9RBU',\n  `title` = 'France 24 English',\n  `description` = 'France 24 English live — international breaking news and top stories, 24/7 stream.'\nWHERE `position` = 1;\n\nUPDATE `channels` SET\n  `youtubeUrl` = 'https://www.youtube.com/watch?v=LuKwFajn37U',\n  `videoId` = 'LuKwFajn37U',\n  `title` = 'DW News',\n  `description` = 'Deutsche Welle live news — headline news from around the world.'\nWHERE `position` = 3;\n",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user mxZ4mTJbpWYFTtc.9b3662ef0d28 --database 4So6RKAP7khLxYhLzh9AdE --execute \nUPDATE `channels` SET\n  `youtubeUrl` = 'https://www.youtube.com/watch?v=Ap-UM1O9RBU',\n  `videoId` = 'Ap-UM1O9RBU',\n  `title` = 'France 24 English',\n  `description` = 'France 24 English live — international breaking news and top stories, 24/7 stream.'\nWHERE `position` = 1;\n\nUPDATE `channels` SET\n  `youtubeUrl` = 'https://www.youtube.com/watch?v=LuKwFajn37U',\n  `videoId` = 'LuKwFajn37U',\n  `title` = 'DW News',\n  `description` = 'Deutsche Welle live news — headline news from around the world.'\nWHERE `position` = 3;\n",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 1856
+}

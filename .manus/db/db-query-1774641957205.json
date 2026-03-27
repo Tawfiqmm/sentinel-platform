@@ -1,0 +1,9 @@
+{
+  "query": "\nUPDATE `channels` SET\n  `youtubeUrl` = 'https://www.youtube.com/watch?v=h3MuIUNCCLI',\n  `videoId` = 'h3MuIUNCCLI'\nWHERE `title` = 'Al Jazeera English';\n\nUPDATE `channels` SET\n  `youtubeUrl` = 'https://www.youtube.com/watch?v=9Auq9mYxFEE',\n  `videoId` = '9Auq9mYxFEE'\nWHERE `title` = 'Sky News';\n\nUPDATE `channels` SET\n  `youtubeUrl` = 'https://www.youtube.com/watch?v=pqabxBKzZ6A',\n  `videoId` = 'pqabxBKzZ6A'\nWHERE `title` = 'DW News';\n\nUPDATE `channels` SET\n  `youtubeUrl` = 'https://www.youtube.com/watch?v=F-POzpGRBNI',\n  `videoId` = 'F-POzpGRBNI'\nWHERE `title` = 'France 24 English';\n",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user mxZ4mTJbpWYFTtc.9b3662ef0d28 --database 4So6RKAP7khLxYhLzh9AdE --execute \nUPDATE `channels` SET\n  `youtubeUrl` = 'https://www.youtube.com/watch?v=h3MuIUNCCLI',\n  `videoId` = 'h3MuIUNCCLI'\nWHERE `title` = 'Al Jazeera English';\n\nUPDATE `channels` SET\n  `youtubeUrl` = 'https://www.youtube.com/watch?v=9Auq9mYxFEE',\n  `videoId` = '9Auq9mYxFEE'\nWHERE `title` = 'Sky News';\n\nUPDATE `channels` SET\n  `youtubeUrl` = 'https://www.youtube.com/watch?v=pqabxBKzZ6A',\n  `videoId` = 'pqabxBKzZ6A'\nWHERE `title` = 'DW News';\n\nUPDATE `channels` SET\n  `youtubeUrl` = 'https://www.youtube.com/watch?v=F-POzpGRBNI',\n  `videoId` = 'F-POzpGRBNI'\nWHERE `title` = 'France 24 English';\n",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 2360
+}

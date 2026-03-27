@@ -1,0 +1,9 @@
+{
+  "query": "\nINSERT INTO `channels` (`title`, `description`, `youtubeUrl`, `videoId`, `position`, `isActive`) VALUES\n('Al Jazeera English', 'Al Jazeera English live news stream — 24/7 global news coverage.', 'https://www.youtube.com/watch?v=F-POzpGRBNI', 'F-POzpGRBNI', 1, true),\n('Sky News', 'Sky News live stream — breaking news from the UK and around the world.', 'https://www.youtube.com/watch?v=9Auq9mYxFEE', '9Auq9mYxFEE', 2, true),\n('DW News', 'Deutsche Welle live news — international news in English.', 'https://www.youtube.com/watch?v=pqabxBKzZ6A', 'pqabxBKzZ6A', 3, true),\n('France 24 English', 'France 24 English live — international breaking news and top stories.', 'https://www.youtube.com/watch?v=h3MuIUNCCLI', 'h3MuIUNCCLI', 4, true);\n",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user mxZ4mTJbpWYFTtc.9b3662ef0d28 --database 4So6RKAP7khLxYhLzh9AdE --execute \nINSERT INTO `channels` (`title`, `description`, `youtubeUrl`, `videoId`, `position`, `isActive`) VALUES\n('Al Jazeera English', 'Al Jazeera English live news stream — 24/7 global news coverage.', 'https://www.youtube.com/watch?v=F-POzpGRBNI', 'F-POzpGRBNI', 1, true),\n('Sky News', 'Sky News live stream — breaking news from the UK and around the world.', 'https://www.youtube.com/watch?v=9Auq9mYxFEE', '9Auq9mYxFEE', 2, true),\n('DW News', 'Deutsche Welle live news — international news in English.', 'https://www.youtube.com/watch?v=pqabxBKzZ6A', 'pqabxBKzZ6A', 3, true),\n('France 24 English', 'France 24 English live — international breaking news and top stories.', 'https://www.youtube.com/watch?v=h3MuIUNCCLI', 'h3MuIUNCCLI', 4, true);\n",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 1720
+}
