@@ -58,3 +58,33 @@ export const xAccounts = mysqlTable("x_accounts", {
 
 export type XAccount = typeof xAccounts.$inferSelect;
 export type InsertXAccount = typeof xAccounts.$inferInsert;
+
+// Cached tweets from X API v2 — refreshed every 5 minutes per account
+export const cachedTweets = mysqlTable("cached_tweets", {
+  id: int("id").autoincrement().primaryKey(),
+  tweetId: varchar("tweetId", { length: 64 }).notNull().unique(),
+  username: varchar("username", { length: 100 }).notNull(),
+  displayName: varchar("displayName", { length: 255 }),
+  profileImageUrl: varchar("profileImageUrl", { length: 500 }),
+  text: text("text").notNull(),
+  createdAt: timestamp("createdAt").notNull(),
+  likeCount: int("likeCount").notNull().default(0),
+  retweetCount: int("retweetCount").notNull().default(0),
+  replyCount: int("replyCount").notNull().default(0),
+  impressionCount: int("impressionCount").notNull().default(0),
+  mediaUrl: varchar("mediaUrl", { length: 500 }),
+  tweetUrl: varchar("tweetUrl", { length: 500 }).notNull(),
+  fetchedAt: timestamp("fetchedAt").defaultNow().notNull(),
+});
+
+export type CachedTweet = typeof cachedTweets.$inferSelect;
+export type InsertCachedTweet = typeof cachedTweets.$inferInsert;
+
+// Tracks last fetch time per X account for cache invalidation
+export const xFetchLog = mysqlTable("x_fetch_log", {
+  id: int("id").autoincrement().primaryKey(),
+  username: varchar("username", { length: 100 }).notNull().unique(),
+  lastFetchedAt: timestamp("lastFetchedAt").defaultNow().notNull(),
+});
+
+export type XFetchLog = typeof xFetchLog.$inferSelect;

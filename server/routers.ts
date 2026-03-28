@@ -4,6 +4,7 @@ import {
   deleteChannel, getAllChannels, getChannelById, insertChannel, updateChannel,
   deleteMarketStream, getAllMarketStreams, getMarketStreamById, insertMarketStream, updateMarketStream,
   deleteXAccount, getAllXAccounts, getXAccountById, insertXAccount, updateXAccount,
+  getCachedTweets, upsertCachedTweets, getLastFetchTime, setLastFetchTime,
 } from "./db";
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
@@ -162,6 +163,150 @@ export const appRouter = router({
         await updateMarketStream(input.id, { isActive: input.isActive });
         return { success: true };
       }),
+  }),
+
+  // ─── Tweets (X API v2) ─────────────────────────────────────────────────
+  tweets: router({
+    /**
+     * Fetches tweets for all active X accounts.
+     * Uses a 5-minute cache: if data is fresh, returns DB rows;
+     * otherwise calls X API v2, upserts results, then returns them.
+     */
+    list: publicProcedure.query(async () => {
+      const accounts = await getAllXAccounts();
+      const activeAccounts = accounts.filter(a => a.isActive);
+      if (activeAccounts.length === 0) return [];
+
+      const bearerToken = process.env.X_BEARER_TOKEN;
+      if (!bearerToken) return getCachedTweets(activeAccounts.map(a => a.username));
+
+      const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+      const now = Date.now();
+
+      // Check which accounts need a refresh
+      const staleAccounts: string[] = [];
+      for (const account of activeAccounts) {
+        const lastFetch = await getLastFetchTime(account.username);
+        if (!lastFetch || now - lastFetch.getTime() > CACHE_TTL_MS) {
+          staleAccounts.push(account.username);
+        }
+      }
+
+      // Fetch from X API for stale accounts
+      if (staleAccounts.length > 0) {
+        try {
+          // Step 1: resolve usernames to IDs
+          const usernamesParam = staleAccounts.join(",");
+          const usersRes = await fetch(
+            `https://api.twitter.com/2/users/by?usernames=${usernamesParam}&user.fields=name,profile_image_url`,
+            { headers: { Authorization: `Bearer ${bearerToken}` } }
+          );
+          const usersJson = await usersRes.json() as { data?: Array<{ id: string; username: string; name: string; profile_image_url?: string }> };
+          const xUsers = usersJson.data ?? [];
+
+          // Step 2: fetch tweets for each user
+          for (const xUser of xUsers) {
+            const tweetsRes = await fetch(
+              `https://api.twitter.com/2/users/${xUser.id}/tweets?max_results=8&tweet.fields=created_at,public_metrics&expansions=attachments.media_keys&media.fields=url,preview_image_url,type`,
+              { headers: { Authorization: `Bearer ${bearerToken}` } }
+            );
+            const tweetsJson = await tweetsRes.json() as {
+              data?: Array<{
+                id: string;
+                text: string;
+                created_at: string;
+                attachments?: { media_keys?: string[] };
+                public_metrics?: { like_count: number; retweet_count: number; reply_count: number; impression_count: number };
+              }>;
+              includes?: { media?: Array<{ media_key: string; url?: string; preview_image_url?: string; type: string }> };
+            };
+
+            const mediaMap = new Map<string, string>();
+            for (const m of tweetsJson.includes?.media ?? []) {
+              const mediaUrl = m.url ?? m.preview_image_url ?? "";
+              if (mediaUrl) mediaMap.set(m.media_key, mediaUrl);
+            }
+
+            const toInsert = (tweetsJson.data ?? []).map(t => {
+              // Resolve first media attachment URL if present
+              const firstMediaKey = t.attachments?.media_keys?.[0];
+              const resolvedMediaUrl = firstMediaKey ? (mediaMap.get(firstMediaKey) ?? null) : null;
+              return {
+                tweetId: t.id,
+                username: xUser.username.toLowerCase(),
+                displayName: xUser.name,
+                profileImageUrl: xUser.profile_image_url ?? null,
+                text: t.text,
+                createdAt: new Date(t.created_at),
+                likeCount: t.public_metrics?.like_count ?? 0,
+                retweetCount: t.public_metrics?.retweet_count ?? 0,
+                replyCount: t.public_metrics?.reply_count ?? 0,
+                impressionCount: t.public_metrics?.impression_count ?? 0,
+                mediaUrl: resolvedMediaUrl,
+                tweetUrl: `https://x.com/${xUser.username}/status/${t.id}`,
+              };
+            });
+
+            if (toInsert.length > 0) {
+              await upsertCachedTweets(toInsert);
+              await setLastFetchTime(xUser.username);
+            }
+          }
+        } catch (err) {
+          console.error("[X API] Failed to fetch tweets:", err);
+          // Fall through to return whatever is cached
+        }
+      }
+
+      return getCachedTweets(activeAccounts.map(a => a.username));
+    }),
+
+    /** Force-refresh tweets for all active accounts (admin only) */
+    forceRefresh: adminProcedure.mutation(async () => {
+      const accounts = await getAllXAccounts();
+      const activeAccounts = accounts.filter(a => a.isActive);
+      const bearerToken = process.env.X_BEARER_TOKEN;
+      if (!bearerToken) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "X_BEARER_TOKEN not configured" });
+
+      const usernamesParam = activeAccounts.map(a => a.username).join(",");
+      const usersRes = await fetch(
+        `https://api.twitter.com/2/users/by?usernames=${usernamesParam}&user.fields=name,profile_image_url`,
+        { headers: { Authorization: `Bearer ${bearerToken}` } }
+      );
+      const usersJson = await usersRes.json() as { data?: Array<{ id: string; username: string; name: string; profile_image_url?: string }> };
+      const xUsers = usersJson.data ?? [];
+
+      let totalFetched = 0;
+      for (const xUser of xUsers) {
+        const tweetsRes = await fetch(
+          `https://api.twitter.com/2/users/${xUser.id}/tweets?max_results=8&tweet.fields=created_at,public_metrics`,
+          { headers: { Authorization: `Bearer ${bearerToken}` } }
+        );
+        const tweetsJson = await tweetsRes.json() as {
+          data?: Array<{ id: string; text: string; created_at: string; public_metrics?: { like_count: number; retweet_count: number; reply_count: number; impression_count: number } }>;
+        };
+        const toInsert = (tweetsJson.data ?? []).map(t => ({
+          tweetId: t.id,
+          username: xUser.username.toLowerCase(),
+          displayName: xUser.name,
+          profileImageUrl: xUser.profile_image_url ?? null,
+          text: t.text,
+          createdAt: new Date(t.created_at),
+          likeCount: t.public_metrics?.like_count ?? 0,
+          retweetCount: t.public_metrics?.retweet_count ?? 0,
+          replyCount: t.public_metrics?.reply_count ?? 0,
+          impressionCount: t.public_metrics?.impression_count ?? 0,
+          mediaUrl: null as string | null,
+          tweetUrl: `https://x.com/${xUser.username}/status/${t.id}`,
+        }));
+        if (toInsert.length > 0) {
+          await upsertCachedTweets(toInsert);
+          await setLastFetchTime(xUser.username);
+          totalFetched += toInsert.length;
+        }
+      }
+      return { success: true, fetched: totalFetched };
+    }),
   }),
 
   // ─── X Accounts ──────────────────────────────────────────────────────────

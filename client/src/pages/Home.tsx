@@ -64,6 +64,10 @@ export default function Home() {
   const { data: channels, isLoading: channelsLoading } = trpc.channels.list.useQuery();
   const { data: marketStreams, isLoading: marketsLoading } = trpc.marketStreams.list.useQuery();
   const { data: xAccounts, isLoading: xLoading } = trpc.xAccounts.list.useQuery();
+  const { data: tweets, isLoading: tweetsLoading } = trpc.tweets.list.useQuery(
+    undefined,
+    { refetchInterval: 5 * 60 * 1000 } // auto-refresh every 5 minutes
+  );
   const { user } = useAuth();
 
   const [soloChannelId, setSoloChannelId] = useState<number | null>(null);
@@ -246,7 +250,12 @@ export default function Home() {
               ) : (
                 <div className="grid gap-2 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6" style={{ gridAutoRows: "400px" }}>
                   {activeXAccounts.map(account => (
-                    <XTimelineCard key={account.id} account={account} />
+                    <XTimelineCard
+                      key={account.id}
+                      account={account}
+                      tweets={tweets ?? []}
+                      isLoading={tweetsLoading}
+                    />
                   ))}
                 </div>
               )}

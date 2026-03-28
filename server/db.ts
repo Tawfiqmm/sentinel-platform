@@ -1,9 +1,11 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq, gte, lt, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
+  cachedTweets, InsertCachedTweet,
   channels, InsertChannel,
   marketStreams, InsertMarketStream,
   xAccounts, InsertXAccount,
+  xFetchLog,
   InsertUser, users
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
@@ -155,4 +157,66 @@ export async function deleteXAccount(id: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   await db.delete(xAccounts).where(eq(xAccounts.id, id));
+}
+
+// ─── Tweet cache helpers ───────────────────────────────────────────────────────
+
+/** Returns cached tweets for given usernames ordered by createdAt desc */
+export async function getCachedTweets(usernames: string[]) {
+  const db = await getDb();
+  if (!db) return [];
+  if (usernames.length === 0) return [];
+  return db
+    .select()
+    .from(cachedTweets)
+    .where(inArray(cachedTweets.username, usernames.map(u => u.toLowerCase())))
+    .orderBy(desc(cachedTweets.createdAt))
+    .limit(60);
+}
+
+/** Upserts tweets into the cache (insert or update on duplicate tweetId) */
+export async function upsertCachedTweets(tweets: InsertCachedTweet[]) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  for (const tweet of tweets) {
+    await db.insert(cachedTweets).values(tweet).onDuplicateKeyUpdate({
+      set: {
+        likeCount: tweet.likeCount,
+        retweetCount: tweet.retweetCount,
+        replyCount: tweet.replyCount,
+        impressionCount: tweet.impressionCount,
+        fetchedAt: new Date(),
+      },
+    });
+  }
+}
+
+/** Returns the last fetch time for a username, or null if never fetched */
+export async function getLastFetchTime(username: string): Promise<Date | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db
+    .select()
+    .from(xFetchLog)
+    .where(eq(xFetchLog.username, username.toLowerCase()))
+    .limit(1);
+  return result[0]?.lastFetchedAt ?? null;
+}
+
+/** Updates the last fetch time for a username */
+export async function setLastFetchTime(username: string) {
+  const db = await getDb();
+  if (!db) return;
+  await db
+    .insert(xFetchLog)
+    .values({ username: username.toLowerCase(), lastFetchedAt: new Date() })
+    .onDuplicateKeyUpdate({ set: { lastFetchedAt: new Date() } });
+}
+
+/** Deletes cached tweets older than 24 hours to keep the table clean */
+export async function pruneOldTweets() {
+  const db = await getDb();
+  if (!db) return;
+  const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  await db.delete(cachedTweets).where(lt(cachedTweets.fetchedAt, cutoff));
 }

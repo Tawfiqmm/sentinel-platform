@@ -22,12 +22,24 @@ vi.mock("./db", () => ({
   deleteMarketStream: vi.fn().mockResolvedValue(undefined),
 
   getAllXAccounts: vi.fn().mockResolvedValue([
-    { id: 1, username: "Reuters", displayName: "Reuters", position: 1, isActive: true, createdAt: new Date(), updatedAt: new Date() },
+    { id: 1, username: "reuters", displayName: "Reuters", position: 1, isActive: true, createdAt: new Date(), updatedAt: new Date() },
   ]),
-  getXAccountById: vi.fn().mockResolvedValue({ id: 1, username: "Reuters", displayName: "Reuters", isActive: true }),
+  getXAccountById: vi.fn().mockResolvedValue({ id: 1, username: "reuters", displayName: "Reuters", isActive: true }),
   insertXAccount: vi.fn().mockResolvedValue(undefined),
   updateXAccount: vi.fn().mockResolvedValue(undefined),
   deleteXAccount: vi.fn().mockResolvedValue(undefined),
+
+  getCachedTweets: vi.fn().mockResolvedValue([
+    {
+      id: 1, tweetId: "tweet123", username: "reuters", displayName: "Reuters",
+      profileImageUrl: null, text: "Breaking news test", createdAt: new Date(),
+      likeCount: 10, retweetCount: 5, replyCount: 2, impressionCount: 1000,
+      mediaUrl: null, tweetUrl: "https://x.com/reuters/status/tweet123", fetchedAt: new Date(),
+    },
+  ]),
+  upsertCachedTweets: vi.fn().mockResolvedValue(undefined),
+  getLastFetchTime: vi.fn().mockResolvedValue(new Date()), // fresh cache — no API call needed
+  setLastFetchTime: vi.fn().mockResolvedValue(undefined),
 }));
 
 // ─── Context factories ─────────────────────────────────────────────────────────
@@ -119,7 +131,7 @@ describe("xAccounts router", () => {
     const caller = appRouter.createCaller(makeCtx());
     const result = await caller.xAccounts.list();
     expect(result).toHaveLength(1);
-    expect(result[0].username).toBe("Reuters");
+    expect(result[0].username).toBe("reuters");
   });
 
   it("add strips @ prefix from username", async () => {
@@ -146,5 +158,35 @@ describe("xAccounts router", () => {
     const caller = appRouter.createCaller(makeCtx());
     const result = await caller.xAccounts.toggleActive({ id: 1, isActive: false });
     expect(result.success).toBe(true);
+  });
+});
+
+// ─── Tweets router ────────────────────────────────────────────────────────────
+describe("tweets router", () => {
+  it("list returns cached tweets publicly (no auth needed)", async () => {
+    const caller = appRouter.createCaller(makeCtx());
+    const result = await caller.tweets.list();
+    expect(Array.isArray(result)).toBe(true);
+    expect(result.length).toBeGreaterThan(0);
+    expect(result[0].username).toBe("reuters");
+    expect(result[0].text).toBe("Breaking news test");
+  });
+
+  it("list returns empty array when no active accounts", async () => {
+    const { getAllXAccounts } = await import("./db");
+    vi.mocked(getAllXAccounts).mockResolvedValueOnce([]);
+    const caller = appRouter.createCaller(makeCtx());
+    const result = await caller.tweets.list();
+    expect(result).toEqual([]);
+  });
+
+  it("forceRefresh is forbidden for non-admin users", async () => {
+    const caller = appRouter.createCaller(makeCtx("user"));
+    await expect(caller.tweets.forceRefresh()).rejects.toThrow("Admin access required");
+  });
+
+  it("forceRefresh is forbidden for unauthenticated users", async () => {
+    const caller = appRouter.createCaller(makeCtx());
+    await expect(caller.tweets.forceRefresh()).rejects.toThrow();
   });
 });

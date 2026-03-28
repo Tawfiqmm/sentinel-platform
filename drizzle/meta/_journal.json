@@ -22,6 +22,13 @@
       "when": 1774643310689,
       "tag": "0002_thick_blade",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1774713943221,
+      "tag": "0003_whole_sphinx",
+      "breakpoints": true
     }
   ]
 }

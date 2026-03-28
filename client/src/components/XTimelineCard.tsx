@@ -1,47 +1,34 @@
 import type { XAccount } from "../../../drizzle/schema";
 import { trpc } from "@/lib/trpc";
-import { useEffect, useRef } from "react";
-import { Power, Twitter } from "lucide-react";
+import { Power, Twitter, ExternalLink, RefreshCw, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import TweetCard from "./TweetCard";
 
 interface XTimelineCardProps {
   account: XAccount;
+  /** All tweets fetched globally — filtered here by username */
+  tweets: Array<{
+    id: number;
+    tweetId: string;
+    username: string;
+    displayName: string | null;
+    profileImageUrl: string | null;
+    text: string;
+    createdAt: Date | string;
+    likeCount: number;
+    retweetCount: number;
+    replyCount: number;
+    impressionCount: number;
+    mediaUrl: string | null;
+    tweetUrl: string;
+    fetchedAt: Date | string;
+  }>;
+  isLoading: boolean;
 }
 
-declare global {
-  interface Window {
-    twttr?: {
-      widgets: {
-        load: (el?: HTMLElement) => void;
-        createTimeline: (
-          dataSource: { sourceType: string; screenName: string },
-          targetEl: HTMLElement,
-          options?: Record<string, unknown>
-        ) => Promise<HTMLElement>;
-      };
-    };
-  }
-}
-
-// Load Twitter widget script once
-let twitterScriptLoaded = false;
-function loadTwitterScript(): Promise<void> {
-  if (twitterScriptLoaded || window.twttr) return Promise.resolve();
-  return new Promise((resolve) => {
-    const script = document.createElement("script");
-    script.src = "https://platform.twitter.com/widgets.js";
-    script.async = true;
-    script.charset = "utf-8";
-    script.onload = () => { twitterScriptLoaded = true; resolve(); };
-    document.head.appendChild(script);
-  });
-}
-
-export default function XTimelineCard({ account }: XTimelineCardProps) {
+export default function XTimelineCard({ account, tweets, isLoading }: XTimelineCardProps) {
   const utils = trpc.useUtils();
-  const containerRef = useRef<HTMLDivElement>(null);
-  const widgetRef = useRef<HTMLElement | null>(null);
 
   const toggleActive = trpc.xAccounts.toggleActive.useMutation({
     onSuccess: () => utils.xAccounts.list.invalidate(),
@@ -50,54 +37,10 @@ export default function XTimelineCard({ account }: XTimelineCardProps) {
 
   const isOff = !account.isActive;
 
-  useEffect(() => {
-    if (isOff || !containerRef.current) return;
-    const el = containerRef.current;
-
-    async function buildWidget() {
-      // Clear previous widget
-      if (widgetRef.current && el.contains(widgetRef.current)) {
-        el.removeChild(widgetRef.current);
-        widgetRef.current = null;
-      }
-      el.innerHTML = "";
-
-      await loadTwitterScript();
-
-      if (!window.twttr) return;
-
-      try {
-        const widget = await window.twttr.widgets.createTimeline(
-          { sourceType: "profile", screenName: account.username },
-          el,
-          {
-            theme: "dark",
-            chrome: "noheader nofooter noborders transparent",
-            tweetLimit: 5,
-            lang: "en",
-            dnt: true,
-          }
-        );
-        widgetRef.current = widget;
-      } catch {
-        // Twitter widget may fail silently in some environments
-        el.innerHTML = `<div class="flex flex-col items-center justify-center h-full gap-2 p-4 text-center">
-          <p class="text-xs text-muted-foreground">@${account.username}</p>
-          <a href="https://twitter.com/${account.username}" target="_blank" rel="noopener noreferrer"
-            class="text-xs text-primary hover:underline">View on X</a>
-        </div>`;
-      }
-    }
-
-    buildWidget();
-
-    return () => {
-      if (widgetRef.current && el.contains(widgetRef.current)) {
-        el.removeChild(widgetRef.current);
-        widgetRef.current = null;
-      }
-    };
-  }, [account.username, account.id, isOff]);
+  // Filter tweets for this account
+  const accountTweets = tweets.filter(
+    t => t.username.toLowerCase() === account.username.toLowerCase()
+  );
 
   return (
     <div className={cn(
@@ -115,27 +58,65 @@ export default function XTimelineCard({ account }: XTimelineCardProps) {
           </p>
           <p className="text-[10px] text-muted-foreground">@{account.username}</p>
         </div>
-        <button
-          onClick={() => toggleActive.mutate({ id: account.id, isActive: !account.isActive })}
-          className={cn("p-0.5 rounded transition-colors shrink-0",
-            isOff ? "text-muted-foreground hover:text-green-400" : "text-foreground hover:text-destructive")}>
-          <Power className="w-3 h-3" />
-        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          {/* Refresh */}
+          <button
+            onClick={() => utils.tweets.list.invalidate()}
+            className="p-0.5 rounded text-muted-foreground hover:text-foreground transition-colors"
+            title="Refresh tweets">
+            <RefreshCw className="w-3 h-3" />
+          </button>
+          {/* Open on X */}
+          <a
+            href={`https://x.com/${account.username}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="p-0.5 rounded text-muted-foreground hover:text-sky-400 transition-colors"
+            title="Open on X">
+            <ExternalLink className="w-3 h-3" />
+          </a>
+          {/* Power toggle */}
+          <button
+            onClick={() => toggleActive.mutate({ id: account.id, isActive: !account.isActive })}
+            className={cn("p-0.5 rounded transition-colors",
+              isOff ? "text-muted-foreground hover:text-green-400" : "text-foreground hover:text-destructive")}>
+            <Power className="w-3 h-3" />
+          </button>
+        </div>
       </div>
 
-      {/* Timeline content */}
+      {/* Content */}
       <div className="flex-1 overflow-y-auto" style={{ minHeight: 0 }}>
         {isOff ? (
           <div className="flex flex-col items-center justify-center h-full gap-2 p-4">
             <Power className="w-5 h-5 text-muted-foreground" />
             <span className="text-xs text-muted-foreground">Off</span>
           </div>
+        ) : isLoading ? (
+          <div className="flex flex-col items-center justify-center h-full gap-2 p-4">
+            <Loader2 className="w-5 h-5 text-sky-400 animate-spin" />
+            <span className="text-xs text-muted-foreground">Loading tweets…</span>
+          </div>
+        ) : accountTweets.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-full gap-2 p-4">
+            <Twitter className="w-5 h-5 text-muted-foreground" />
+            <span className="text-xs text-muted-foreground text-center">No tweets yet</span>
+            <a
+              href={`https://x.com/${account.username}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[10px] text-sky-400 hover:underline">
+              View on X →
+            </a>
+          </div>
         ) : (
-          <div
-            ref={containerRef}
-            className="w-full h-full"
-            style={{ minHeight: "200px" }}
-          />
+          <div className="divide-y divide-border/20">
+            {accountTweets.map(tweet => (
+              <div key={tweet.tweetId} className="px-3 py-2.5">
+                <TweetCard tweet={tweet} />
+              </div>
+            ))}
+          </div>
         )}
       </div>
     </div>
