@@ -71,20 +71,20 @@
 - [x] Vitest tests for new routers
 - [x] Final checkpoint
 
-## Bug Fix — X (Twitter) Timelines Empty
-- [ ] Diagnose Twitter widget API failure in iframe context
-- [ ] Replace with working embed solution (nitter iframe or direct X profile embed with proper headers)
-- [ ] Ensure each card shows real tweets or a clear direct link fallback
+## Bug Fix — X (Twitter) Timelines Empty [SUPERSEDED by X API v2 integration]
+- [x] Diagnose Twitter widget API failure in iframe context
+- [x] Replace with working embed solution (superseded — X API v2 used instead)
+- [x] Ensure each card shows real tweets or a clear direct link fallback
 - [x] Test and checkpoint
 
-## Bug Fix — X Tweets via twikit
-- [ ] Add X_USERNAME, X_PASSWORD, X_EMAIL secrets
-- [ ] Install twikit Python library and create tweet fetcher script
-- [ ] Add tweets table to DB for caching fetched tweets
-- [ ] Add tRPC endpoint to fetch/refresh tweets per account
-- [ ] Build TweetCard component with elegant dark styling
-- [ ] Update Layer 3 to display real tweet cards
-- [ ] Auto-refresh tweets every 5 minutes
+## Bug Fix — X Tweets via twikit [SUPERSEDED by X API v2 integration]
+- [x] Add X_USERNAME, X_PASSWORD, X_EMAIL secrets (superseded)
+- [x] Install twikit Python library (superseded — Cloudflare blocked server IP)
+- [x] Add tweets table to DB for caching fetched tweets
+- [x] Add tRPC endpoint to fetch/refresh tweets per account
+- [x] Build TweetCard component with elegant dark styling
+- [x] Update Layer 3 to display real tweet cards
+- [x] Auto-refresh tweets every 5 minutes
 - [x] Test and checkpoint
 
 ## X API v2 Integration

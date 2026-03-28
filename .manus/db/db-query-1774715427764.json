@@ -1,0 +1,9 @@
+{
+  "query": "\n-- Fix Nasdaq 100 to use a free symbol (CME_MINI:NQ1! is futures, FOREXCOM:NAS100 is CFD - both free)\nUPDATE market_streams SET symbol = 'FOREXCOM:NAS100' WHERE title = 'Nasdaq 100';\n\n-- Update Bloomberg TV to a known working live stream\nUPDATE market_streams SET symbol = 'jqZDDZFilEs' WHERE title = 'Bloomberg TV';\n\n-- Update CNBC Live to a known working live stream  \nUPDATE market_streams SET symbol = 'uS9nLgwIiPI' WHERE title = 'CNBC Live';\n",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user mxZ4mTJbpWYFTtc.9b3662ef0d28 --database 4So6RKAP7khLxYhLzh9AdE --execute \n-- Fix Nasdaq 100 to use a free symbol (CME_MINI:NQ1! is futures, FOREXCOM:NAS100 is CFD - both free)\nUPDATE market_streams SET symbol = 'FOREXCOM:NAS100' WHERE title = 'Nasdaq 100';\n\n-- Update Bloomberg TV to a known working live stream\nUPDATE market_streams SET symbol = 'jqZDDZFilEs' WHERE title = 'Bloomberg TV';\n\n-- Update CNBC Live to a known working live stream  \nUPDATE market_streams SET symbol = 'uS9nLgwIiPI' WHERE title = 'CNBC Live';\n",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 2204
+}
