@@ -6,10 +6,11 @@ import XTimelineCard from "@/components/XTimelineCard";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Link } from "wouter";
 import {
-  Settings, Tv2, Loader2, VolumeX, TrendingUp, Twitter,
+  Settings, Tv2, Loader2, VolumeX, TrendingUp,
   ChevronDown, ChevronUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import XLogo from "@/components/XLogo";
 import { cn } from "@/lib/utils";
 
 function SectionHeader({
@@ -183,46 +184,21 @@ export default function Home() {
                 </div>
               ) : (
                 <>  
-                  {/* ── TradingView Charts: Featured + Supporting layout ── */}
+                  {/* ── TradingView Charts: Uniform 2-column grid ── */}
                   {tvCharts.length > 0 && (
                     <div>
                       <p className="text-[10px] text-muted-foreground uppercase tracking-widest mb-2 px-1">Live Charts</p>
-                      {tvCharts.length === 1 ? (
-                        /* Single chart — full width */
-                        <div style={{ height: "340px" }}>
-                          <MarketCard stream={tvCharts[0]} />
-                        </div>
-                      ) : (
-                        /* Featured (left, large) + Supporting grid (right) */
-                        <div className="flex gap-2" style={{ height: "340px" }}>
-                          {/* Primary chart — takes 50% width, full height */}
-                          <div className="flex-none" style={{ width: "50%" }}>
-                            <MarketCard stream={tvCharts[0]} featured />
-                          </div>
-                          {/* Supporting charts — 2×2 grid on the right */}
-                          <div
-                            className="flex-1 grid gap-2"
-                            style={{
-                              gridTemplateColumns: "repeat(2, 1fr)",
-                              gridTemplateRows: "repeat(2, 1fr)",
-                            }}
-                          >
-                            {tvCharts.slice(1, 5).map(stream => (
-                              <MarketCard key={stream.id} stream={stream} />
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                      {/* Overflow charts (7th+) shown as a small row below */}
-                      {tvCharts.length > 5 && (
-                        <div className="grid gap-2 mt-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))" }}>
-                          {tvCharts.slice(5).map(stream => (
-                            <div key={stream.id} style={{ height: "160px" }}>
-                              <MarketCard stream={stream} />
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                      <div
+                        className="grid gap-3"
+                        style={{
+                          gridTemplateColumns: "repeat(2, 1fr)",
+                          gridAutoRows: "320px",
+                        }}
+                      >
+                        {tvCharts.map(stream => (
+                          <MarketCard key={stream.id} stream={stream} />
+                        ))}
+                      </div>
                     </div>
                   )}
 
@@ -258,7 +234,7 @@ export default function Home() {
         {/* ══ LAYER 3: X / Twitter ════════════════════════════════════════════ */}
         <section>
           <SectionHeader
-            icon={<Twitter className="w-3.5 h-3.5 text-sky-400" />}
+            icon={<XLogo className="w-3.5 h-3.5 text-sky-400" />}
             label="Social Signals"
             sublabel="Live X feeds from key accounts"
             count={activeXAccounts.filter(a => a.isActive).length}

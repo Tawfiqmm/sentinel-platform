@@ -1,6 +1,7 @@
 import type { XAccount } from "../../../drizzle/schema";
 import { trpc } from "@/lib/trpc";
-import { Power, Twitter, ExternalLink, RefreshCw, Loader2 } from "lucide-react";
+import { Power, ExternalLink, RefreshCw, Loader2 } from "lucide-react";
+import XLogo from "@/components/XLogo";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import TweetCard from "./TweetCard";
@@ -51,7 +52,7 @@ export default function XTimelineCard({ account, tweets, isLoading }: XTimelineC
       {/* Header */}
       <div className="flex items-center gap-2 px-3 py-2 border-b border-border/30 shrink-0"
         style={{ background: "oklch(0.11 0.01 260)" }}>
-        <Twitter className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+        <XLogo className="w-3.5 h-3.5 text-sky-400 shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="text-[11px] font-semibold text-foreground truncate">
             {account.displayName || `@${account.username}`}
@@ -99,7 +100,7 @@ export default function XTimelineCard({ account, tweets, isLoading }: XTimelineC
           </div>
         ) : accountTweets.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full gap-2 p-4">
-            <Twitter className="w-5 h-5 text-muted-foreground" />
+            <XLogo className="w-5 h-5 text-muted-foreground" />
             <span className="text-xs text-muted-foreground text-center">No tweets yet</span>
             <a
               href={`https://x.com/${account.username}`}

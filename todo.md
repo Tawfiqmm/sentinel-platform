@@ -104,3 +104,9 @@
 - [x] Ensure charts are tall enough to read price, trend, and date range clearly
 - [x] Restore admin panel CRUD fixes for all three tabs
 - [x] Test and checkpoint
+
+## Chart Grid & X Logo Fix
+- [x] Change TradingView chart grid from featured+supporting to uniform 2-column grid (all same size)
+- [x] Set chart card height to ~340px so each chart is large and readable
+- [x] Replace Twitter bird icon (lucide Twitter) with correct X logo (SVG) throughout the app
+- [x] Checkpoint and deliver

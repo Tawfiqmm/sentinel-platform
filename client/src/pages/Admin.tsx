@@ -6,9 +6,10 @@ import { Link } from "wouter";
 import {
   ArrowLeft, Plus, Pencil, Trash2, Save, X, Loader2,
   ShieldAlert, Tv2, ToggleLeft, ToggleRight, ExternalLink,
-  TrendingUp, Twitter,
+  TrendingUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import XLogo from "@/components/XLogo";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -477,7 +478,7 @@ function XAccountsTab() {
         <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
       ) : (accounts ?? []).length === 0 ? (
         <div className="flex flex-col items-center justify-center py-12 gap-3 text-muted-foreground">
-          <Twitter className="w-8 h-8 opacity-40" />
+          <XLogo className="w-8 h-8 opacity-40" />
           <p className="text-sm">No X accounts yet. Click "Add Account" to get started.</p>
         </div>
       ) : (
@@ -519,7 +520,7 @@ function XAccountsTab() {
                 </div>
               ) : (
                 <div className="flex items-center gap-3 px-4 py-3">
-                  <Twitter className="w-4 h-4 text-sky-400 shrink-0" />
+                  <XLogo className="w-4 h-4 text-sky-400 shrink-0" />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-semibold truncate">{a.displayName || `@${a.username}`}</span>
@@ -618,7 +619,7 @@ export default function Admin() {
   const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
     { id: "channels", label: "News Channels", icon: <Tv2 className="w-3.5 h-3.5" /> },
     { id: "markets", label: "Market Streams", icon: <TrendingUp className="w-3.5 h-3.5" /> },
-    { id: "x", label: "X Accounts", icon: <Twitter className="w-3.5 h-3.5" /> },
+    { id: "x", label: "X Accounts", icon: <XLogo className="w-3.5 h-3.5" /> },
   ];
 
   return (
