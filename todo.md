@@ -75,7 +75,7 @@
 - [ ] Diagnose Twitter widget API failure in iframe context
 - [ ] Replace with working embed solution (nitter iframe or direct X profile embed with proper headers)
 - [ ] Ensure each card shows real tweets or a clear direct link fallback
-- [ ] Test and checkpoint
+- [x] Test and checkpoint
 
 ## Bug Fix — X Tweets via twikit
 - [ ] Add X_USERNAME, X_PASSWORD, X_EMAIL secrets
@@ -85,7 +85,7 @@
 - [ ] Build TweetCard component with elegant dark styling
 - [ ] Update Layer 3 to display real tweet cards
 - [ ] Auto-refresh tweets every 5 minutes
-- [ ] Test and checkpoint
+- [x] Test and checkpoint
 
 ## X API v2 Integration
 - [x] Store X_BEARER_TOKEN, X_API_KEY, X_API_SECRET as secrets
@@ -97,3 +97,10 @@
 - [x] Auto-refresh every 5 minutes
 - [x] Write vitest tests for tweets router
 - [x] Checkpoint and deliver
+
+## Market Layout Redesign (Human-Centric)
+- [x] Research best layout pattern for 6 TradingView charts + 2 YouTube streams
+- [x] Implement new market layout: large primary chart + smaller secondary charts
+- [x] Ensure charts are tall enough to read price, trend, and date range clearly
+- [x] Restore admin panel CRUD fixes for all three tabs
+- [x] Test and checkpoint

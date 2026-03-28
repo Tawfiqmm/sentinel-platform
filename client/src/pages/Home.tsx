@@ -182,34 +182,63 @@ export default function Home() {
                   <span className="text-xs">Loading markets...</span>
                 </div>
               ) : (
-                <>
-                  {/* TradingView Charts */}
+                <>  
+                  {/* ── TradingView Charts: Featured + Supporting layout ── */}
                   {tvCharts.length > 0 && (
                     <div>
-                      <p className="text-[10px] text-muted-foreground uppercase tracking-widest mb-2 px-1">
-                        Live Charts
-                      </p>
-                      <div className="grid gap-2 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-                        {tvCharts.map(stream => (
-                          <div key={stream.id} style={{ aspectRatio: "4/3" }}>
-                            <MarketCard stream={stream} />
+                      <p className="text-[10px] text-muted-foreground uppercase tracking-widest mb-2 px-1">Live Charts</p>
+                      {tvCharts.length === 1 ? (
+                        /* Single chart — full width */
+                        <div style={{ height: "340px" }}>
+                          <MarketCard stream={tvCharts[0]} />
+                        </div>
+                      ) : (
+                        /* Featured (left, large) + Supporting grid (right) */
+                        <div className="flex gap-2" style={{ height: "340px" }}>
+                          {/* Primary chart — takes 50% width, full height */}
+                          <div className="flex-none" style={{ width: "50%" }}>
+                            <MarketCard stream={tvCharts[0]} featured />
                           </div>
-                        ))}
-                      </div>
+                          {/* Supporting charts — 2×2 grid on the right */}
+                          <div
+                            className="flex-1 grid gap-2"
+                            style={{
+                              gridTemplateColumns: "repeat(2, 1fr)",
+                              gridTemplateRows: "repeat(2, 1fr)",
+                            }}
+                          >
+                            {tvCharts.slice(1, 5).map(stream => (
+                              <MarketCard key={stream.id} stream={stream} />
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {/* Overflow charts (7th+) shown as a small row below */}
+                      {tvCharts.length > 5 && (
+                        <div className="grid gap-2 mt-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))" }}>
+                          {tvCharts.slice(5).map(stream => (
+                            <div key={stream.id} style={{ height: "160px" }}>
+                              <MarketCard stream={stream} />
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
 
-                  {/* Financial YouTube Streams */}
+                  {/* ── Financial YouTube Streams: side-by-side compact strip ── */}
                   {ytStreams.length > 0 && (
                     <div>
-                      <p className="text-[10px] text-muted-foreground uppercase tracking-widest mb-2 px-1">
-                        Financial Streams
-                      </p>
-                      <div className="grid gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-                        {ytStreams.map(stream => (
-                          <div key={stream.id} style={{ aspectRatio: "16/9" }}>
-                            <MarketCard stream={stream} />
-                          </div>
+                      <p className="text-[10px] text-muted-foreground uppercase tracking-widest mb-2 px-1">Financial Streams</p>
+                      <div
+                        className="grid gap-2"
+                        style={{
+                          gridTemplateColumns: `repeat(${Math.min(ytStreams.length, 4)}, 1fr)`,
+                          height: "180px",
+                        }}
+                      >
+                        {ytStreams.slice(0, 4).map(stream => (
+                          <MarketCard key={stream.id} stream={stream} />
                         ))}
                       </div>
                     </div>

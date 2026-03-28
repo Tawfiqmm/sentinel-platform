@@ -16,8 +16,6 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { Channel, MarketStream, XAccount } from "../../../drizzle/schema";
 
-// ─── Shared helpers ────────────────────────────────────────────────────────────
-
 function ToggleBtn({ active, onToggle }: { active: boolean; onToggle: () => void }) {
   return (
     <button type="button" onClick={onToggle}
@@ -42,47 +40,6 @@ function DeleteConfirm({ id, confirmId, onConfirm, onCancel, isPending }: {
       <button onClick={onCancel} className="p-1 rounded text-muted-foreground hover:text-foreground text-xs">No</button>
     </div>
   );
-}
-
-// ─── Auth guards ───────────────────────────────────────────────────────────────
-
-function AuthGuard({ user, loading }: { user: ReturnType<typeof useAuth>["user"]; loading: boolean }) {
-  if (loading) return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: "oklch(0.08 0.008 260)" }}>
-      <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-    </div>
-  );
-
-  if (!user) return (
-    <div className="min-h-screen flex flex-col items-center justify-center gap-6" style={{ background: "oklch(0.08 0.008 260)" }}>
-      <div className="flex flex-col items-center gap-3 text-center max-w-sm px-6">
-        <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-2"
-          style={{ background: "oklch(0.65 0.18 250 / 0.15)", border: "1px solid oklch(0.65 0.18 250 / 0.3)" }}>
-          <ShieldAlert className="w-7 h-7 text-primary" />
-        </div>
-        <h2 className="text-xl font-bold text-foreground">Authentication Required</h2>
-        <p className="text-sm text-muted-foreground">Sign in with an admin account to access the admin panel.</p>
-        <a href={getLoginUrl()} className="w-full"><Button className="w-full mt-2">Sign In</Button></a>
-        <Link href="/"><Button variant="ghost" size="sm" className="text-muted-foreground">Back to Dashboard</Button></Link>
-      </div>
-    </div>
-  );
-
-  if (user.role !== "admin") return (
-    <div className="min-h-screen flex flex-col items-center justify-center gap-6" style={{ background: "oklch(0.08 0.008 260)" }}>
-      <div className="flex flex-col items-center gap-3 text-center max-w-sm px-6">
-        <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-2"
-          style={{ background: "oklch(0.60 0.22 25 / 0.15)", border: "1px solid oklch(0.60 0.22 25 / 0.3)" }}>
-          <ShieldAlert className="w-7 h-7 text-destructive" />
-        </div>
-        <h2 className="text-xl font-bold text-foreground">Access Denied</h2>
-        <p className="text-sm text-muted-foreground">Your account does not have admin privileges.</p>
-        <Link href="/"><Button variant="outline" className="mt-2">Back to Dashboard</Button></Link>
-      </div>
-    </div>
-  );
-
-  return null;
 }
 
 // ─── Channels Tab ──────────────────────────────────────────────────────────────
@@ -122,7 +79,7 @@ function ChannelsTab() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-xs text-muted-foreground">Manage the YouTube news channels shown in Layer 1.</p>
+        <p className="text-xs text-muted-foreground">Manage YouTube news channels shown in Layer 1. Paste any YouTube live stream URL or video ID.</p>
         <Button size="sm" onClick={() => { setShowAdd(s => !s); setForm(emptyForm); }} className="gap-1.5 text-xs">
           {showAdd ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
           {showAdd ? "Cancel" : "Add Channel"}
@@ -133,41 +90,72 @@ function ChannelsTab() {
         <div className="rounded-xl border border-primary/30 p-4 space-y-3" style={{ background: "oklch(0.13 0.012 260)" }}>
           <h3 className="text-sm font-semibold">New Channel</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1"><Label className="text-xs text-muted-foreground">Title *</Label>
-              <Input placeholder="e.g. Al Jazeera English" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} className="h-8 text-sm" /></div>
-            <div className="space-y-1"><Label className="text-xs text-muted-foreground">Position</Label>
-              <Input type="number" min={1} max={10} value={form.position} onChange={e => setForm(f => ({ ...f, position: Number(e.target.value) }))} className="h-8 text-sm" /></div>
-            <div className="space-y-1 sm:col-span-2"><Label className="text-xs text-muted-foreground">YouTube URL or Video ID *</Label>
-              <Input placeholder="https://youtube.com/watch?v=... or video ID" value={form.youtubeUrl} onChange={e => setForm(f => ({ ...f, youtubeUrl: e.target.value }))} className="h-8 text-sm" /></div>
-            <div className="space-y-1 sm:col-span-2"><Label className="text-xs text-muted-foreground">Description</Label>
-              <Textarea placeholder="Brief description..." value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} className="text-sm resize-none h-16" /></div>
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground">Title *</Label>
+              <Input placeholder="e.g. Al Jazeera English" value={form.title}
+                onChange={e => setForm(f => ({ ...f, title: e.target.value }))} className="h-8 text-sm" />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground">Position (1–10)</Label>
+              <Input type="number" min={1} max={10} value={form.position}
+                onChange={e => setForm(f => ({ ...f, position: Number(e.target.value) }))} className="h-8 text-sm" />
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <Label className="text-xs text-muted-foreground">YouTube URL or Video ID *</Label>
+              <Input placeholder="https://youtube.com/watch?v=... or video ID"
+                value={form.youtubeUrl} onChange={e => setForm(f => ({ ...f, youtubeUrl: e.target.value }))} className="h-8 text-sm" />
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <Label className="text-xs text-muted-foreground">Description</Label>
+              <Textarea placeholder="Brief description..." value={form.description}
+                onChange={e => setForm(f => ({ ...f, description: e.target.value }))} className="text-sm resize-none h-16" />
+            </div>
           </div>
           <div className="flex items-center justify-between pt-1">
             <label className="flex items-center gap-2 cursor-pointer text-xs text-muted-foreground">
               Active <ToggleBtn active={form.isActive} onToggle={() => setForm(f => ({ ...f, isActive: !f.isActive }))} />
             </label>
-            <Button size="sm" onClick={() => add.mutate({ title: form.title, description: form.description || undefined, youtubeUrl: form.youtubeUrl, position: form.position, isActive: form.isActive })} disabled={add.isPending} className="gap-1.5 text-xs">
+            <Button size="sm"
+              onClick={() => add.mutate({ title: form.title, description: form.description || undefined, youtubeUrl: form.youtubeUrl, position: form.position, isActive: form.isActive })}
+              disabled={add.isPending || !form.title.trim() || !form.youtubeUrl.trim()}
+              className="gap-1.5 text-xs">
               {add.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} Save
             </Button>
           </div>
         </div>
       )}
 
-      {isLoading ? <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div> : (
+      {isLoading ? (
+        <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
+      ) : (channels ?? []).length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-12 gap-3 text-muted-foreground">
+          <Tv2 className="w-8 h-8 opacity-40" />
+          <p className="text-sm">No channels yet. Click "Add Channel" to get started.</p>
+        </div>
+      ) : (
         <div className="space-y-2">
           {(channels ?? []).map(c => (
             <div key={c.id} className={cn("rounded-xl border transition-all", editingId === c.id ? "border-primary/40" : "border-border/40")} style={{ background: "oklch(0.13 0.012 260)" }}>
               {editingId === c.id ? (
                 <div className="p-4 space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="space-y-1"><Label className="text-xs text-muted-foreground">Title</Label>
-                      <Input value={editForm.title} onChange={e => setEditForm(f => ({ ...f, title: e.target.value }))} className="h-8 text-sm" /></div>
-                    <div className="space-y-1"><Label className="text-xs text-muted-foreground">Position</Label>
-                      <Input type="number" min={1} max={10} value={editForm.position} onChange={e => setEditForm(f => ({ ...f, position: Number(e.target.value) }))} className="h-8 text-sm" /></div>
-                    <div className="space-y-1 sm:col-span-2"><Label className="text-xs text-muted-foreground">YouTube URL</Label>
-                      <Input value={editForm.youtubeUrl} onChange={e => setEditForm(f => ({ ...f, youtubeUrl: e.target.value }))} className="h-8 text-sm" /></div>
-                    <div className="space-y-1 sm:col-span-2"><Label className="text-xs text-muted-foreground">Description</Label>
-                      <Textarea value={editForm.description} onChange={e => setEditForm(f => ({ ...f, description: e.target.value }))} className="text-sm resize-none h-16" /></div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-muted-foreground">Title</Label>
+                      <Input value={editForm.title} onChange={e => setEditForm(f => ({ ...f, title: e.target.value }))} className="h-8 text-sm" />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-muted-foreground">Position</Label>
+                      <Input type="number" min={1} max={10} value={editForm.position}
+                        onChange={e => setEditForm(f => ({ ...f, position: Number(e.target.value) }))} className="h-8 text-sm" />
+                    </div>
+                    <div className="space-y-1 sm:col-span-2">
+                      <Label className="text-xs text-muted-foreground">YouTube URL</Label>
+                      <Input value={editForm.youtubeUrl} onChange={e => setEditForm(f => ({ ...f, youtubeUrl: e.target.value }))} className="h-8 text-sm" />
+                    </div>
+                    <div className="space-y-1 sm:col-span-2">
+                      <Label className="text-xs text-muted-foreground">Description</Label>
+                      <Textarea value={editForm.description} onChange={e => setEditForm(f => ({ ...f, description: e.target.value }))} className="text-sm resize-none h-16" />
+                    </div>
                   </div>
                   <div className="flex items-center justify-between">
                     <label className="flex items-center gap-2 cursor-pointer text-xs text-muted-foreground">
@@ -175,7 +163,9 @@ function ChannelsTab() {
                     </label>
                     <div className="flex gap-2">
                       <Button size="sm" variant="ghost" onClick={() => setEditingId(null)} className="text-xs gap-1"><X className="w-3 h-3" />Cancel</Button>
-                      <Button size="sm" onClick={() => update.mutate({ id: c.id, data: { title: editForm.title, description: editForm.description || undefined, youtubeUrl: editForm.youtubeUrl, position: editForm.position, isActive: editForm.isActive } })} disabled={update.isPending} className="text-xs gap-1">
+                      <Button size="sm"
+                        onClick={() => update.mutate({ id: c.id, data: { title: editForm.title, description: editForm.description || undefined, youtubeUrl: editForm.youtubeUrl, position: editForm.position, isActive: editForm.isActive } })}
+                        disabled={update.isPending} className="text-xs gap-1">
                         {update.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />}Save
                       </Button>
                     </div>
@@ -196,7 +186,7 @@ function ChannelsTab() {
                     <a href={c.youtubeUrl} target="_blank" rel="noopener noreferrer"
                       className="text-[10px] text-primary/60 hover:text-primary flex items-center gap-1 mt-0.5 w-fit">
                       <ExternalLink className="w-2.5 h-2.5" />
-                      {c.youtubeUrl.length > 45 ? c.youtubeUrl.slice(0, 45) + "…" : c.youtubeUrl}
+                      {c.youtubeUrl.length > 50 ? c.youtubeUrl.slice(0, 50) + "…" : c.youtubeUrl}
                     </a>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
@@ -275,7 +265,9 @@ function MarketsTab() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-xs text-muted-foreground">Manage TradingView charts and financial YouTube streams for Layer 2.</p>
+        <p className="text-xs text-muted-foreground">
+          Add TradingView charts (symbol e.g. <code className="text-emerald-400/80 bg-emerald-400/10 px-1 rounded">FOREXCOM:SPXUSD</code>) or YouTube financial streams.
+        </p>
         <Button size="sm" onClick={() => { setShowAdd(s => !s); setForm(emptyForm); }} className="gap-1.5 text-xs">
           {showAdd ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
           {showAdd ? "Cancel" : "Add Stream"}
@@ -287,26 +279,44 @@ function MarketsTab() {
           <h3 className="text-sm font-semibold">New Market Stream</h3>
           <TypeSelector value={form.type} onChange={v => setForm(f => ({ ...f, type: v }))} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1"><Label className="text-xs text-muted-foreground">Title *</Label>
-              <Input placeholder="e.g. S&P 500" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} className="h-8 text-sm" /></div>
-            <div className="space-y-1"><Label className="text-xs text-muted-foreground">Position</Label>
-              <Input type="number" min={1} value={form.position} onChange={e => setForm(f => ({ ...f, position: Number(e.target.value) }))} className="h-8 text-sm" /></div>
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground">Title *</Label>
+              <Input placeholder="e.g. S&P 500" value={form.title}
+                onChange={e => setForm(f => ({ ...f, title: e.target.value }))} className="h-8 text-sm" />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground">Position</Label>
+              <Input type="number" min={1} value={form.position}
+                onChange={e => setForm(f => ({ ...f, position: Number(e.target.value) }))} className="h-8 text-sm" />
+            </div>
             <div className="space-y-1 sm:col-span-2">
               <Label className="text-xs text-muted-foreground">
-                {form.type === "tradingview" ? "TradingView Symbol (e.g. FOREXCOM:SPXUSD)" : "YouTube Video ID or URL"}
+                {form.type === "tradingview" ? "TradingView Symbol (e.g. FOREXCOM:SPXUSD, NASDAQ:NDX)" : "YouTube Video ID or URL"}
               </Label>
-              <Input placeholder={form.type === "tradingview" ? "NASDAQ:NDX" : "video ID or youtube.com/watch?v=..."} value={form.symbol} onChange={e => setForm(f => ({ ...f, symbol: e.target.value }))} className="h-8 text-sm" />
+              <Input
+                placeholder={form.type === "tradingview" ? "NASDAQ:NDX" : "video ID or youtube.com/watch?v=..."}
+                value={form.symbol} onChange={e => setForm(f => ({ ...f, symbol: e.target.value }))} className="h-8 text-sm" />
             </div>
           </div>
           <div className="flex justify-end">
-            <Button size="sm" onClick={() => add.mutate({ title: form.title, type: form.type, symbol: form.symbol, position: form.position, isActive: form.isActive })} disabled={add.isPending} className="gap-1.5 text-xs">
+            <Button size="sm"
+              onClick={() => add.mutate({ title: form.title, type: form.type, symbol: form.symbol, position: form.position, isActive: form.isActive })}
+              disabled={add.isPending || !form.title.trim() || !form.symbol.trim()}
+              className="gap-1.5 text-xs">
               {add.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} Save
             </Button>
           </div>
         </div>
       )}
 
-      {isLoading ? <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div> : (
+      {isLoading ? (
+        <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
+      ) : (streams ?? []).length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-12 gap-3 text-muted-foreground">
+          <TrendingUp className="w-8 h-8 opacity-40" />
+          <p className="text-sm">No market streams yet. Click "Add Stream" to get started.</p>
+        </div>
+      ) : (
         <div className="space-y-2">
           {(streams ?? []).map(s => (
             <div key={s.id} className={cn("rounded-xl border transition-all", editingId === s.id ? "border-primary/40" : "border-border/40")} style={{ background: "oklch(0.13 0.012 260)" }}>
@@ -314,12 +324,19 @@ function MarketsTab() {
                 <div className="p-4 space-y-3">
                   <TypeSelector value={editForm.type} onChange={v => setEditForm(f => ({ ...f, type: v }))} />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="space-y-1"><Label className="text-xs text-muted-foreground">Title</Label>
-                      <Input value={editForm.title} onChange={e => setEditForm(f => ({ ...f, title: e.target.value }))} className="h-8 text-sm" /></div>
-                    <div className="space-y-1"><Label className="text-xs text-muted-foreground">Position</Label>
-                      <Input type="number" min={1} value={editForm.position} onChange={e => setEditForm(f => ({ ...f, position: Number(e.target.value) }))} className="h-8 text-sm" /></div>
-                    <div className="space-y-1 sm:col-span-2"><Label className="text-xs text-muted-foreground">Symbol / Video ID</Label>
-                      <Input value={editForm.symbol} onChange={e => setEditForm(f => ({ ...f, symbol: e.target.value }))} className="h-8 text-sm" /></div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-muted-foreground">Title</Label>
+                      <Input value={editForm.title} onChange={e => setEditForm(f => ({ ...f, title: e.target.value }))} className="h-8 text-sm" />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-muted-foreground">Position</Label>
+                      <Input type="number" min={1} value={editForm.position}
+                        onChange={e => setEditForm(f => ({ ...f, position: Number(e.target.value) }))} className="h-8 text-sm" />
+                    </div>
+                    <div className="space-y-1 sm:col-span-2">
+                      <Label className="text-xs text-muted-foreground">Symbol / Video ID</Label>
+                      <Input value={editForm.symbol} onChange={e => setEditForm(f => ({ ...f, symbol: e.target.value }))} className="h-8 text-sm" />
+                    </div>
                   </div>
                   <div className="flex items-center justify-between">
                     <label className="flex items-center gap-2 cursor-pointer text-xs text-muted-foreground">
@@ -327,7 +344,9 @@ function MarketsTab() {
                     </label>
                     <div className="flex gap-2">
                       <Button size="sm" variant="ghost" onClick={() => setEditingId(null)} className="text-xs gap-1"><X className="w-3 h-3" />Cancel</Button>
-                      <Button size="sm" onClick={() => update.mutate({ id: s.id, data: { title: editForm.title, type: editForm.type, symbol: editForm.symbol, position: editForm.position, isActive: editForm.isActive } })} disabled={update.isPending} className="text-xs gap-1">
+                      <Button size="sm"
+                        onClick={() => update.mutate({ id: s.id, data: { title: editForm.title, type: editForm.type, symbol: editForm.symbol, position: editForm.position, isActive: editForm.isActive } })}
+                        disabled={update.isPending} className="text-xs gap-1">
                         {update.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />}Save
                       </Button>
                     </div>
@@ -335,7 +354,7 @@ function MarketsTab() {
                 </div>
               ) : (
                 <div className="flex items-center gap-3 px-4 py-3">
-                  <div className={cn("w-6 h-6 rounded flex items-center justify-center shrink-0")}>
+                  <div className="w-6 h-6 rounded flex items-center justify-center shrink-0">
                     {s.type === "tradingview" ? <TrendingUp className="w-3.5 h-3.5 text-emerald-400" /> : <Tv2 className="w-3.5 h-3.5 text-red-400" />}
                   </div>
                   <div className="flex-1 min-w-0">
@@ -345,9 +364,9 @@ function MarketsTab() {
                         s.isActive ? "bg-green-500/15 text-green-400" : "bg-muted text-muted-foreground")}>
                         {s.isActive ? "Active" : "Off"}
                       </span>
-                      <span className="text-[10px] text-muted-foreground shrink-0">{s.type}</span>
+                      <span className="text-[10px] text-muted-foreground shrink-0 bg-secondary px-1.5 py-0.5 rounded">{s.type}</span>
                     </div>
-                    <p className="text-[10px] text-muted-foreground font-mono">{s.symbol}</p>
+                    <p className="text-[10px] text-muted-foreground font-mono mt-0.5">{s.symbol}</p>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     <button onClick={() => toggle.mutate({ id: s.id, isActive: !s.isActive })}
@@ -389,7 +408,7 @@ function XAccountsTab() {
   const [editForm, setEditForm] = useState(emptyForm);
 
   const add = trpc.xAccounts.add.useMutation({
-    onSuccess: () => { toast.success("Account added"); setShowAdd(false); setForm(emptyForm); utils.xAccounts.list.invalidate(); },
+    onSuccess: () => { toast.success("Account added"); setShowAdd(false); setForm(emptyForm); utils.xAccounts.list.invalidate(); utils.tweets.list.invalidate(); },
     onError: e => toast.error(e.message),
   });
   const update = trpc.xAccounts.update.useMutation({
@@ -413,7 +432,7 @@ function XAccountsTab() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-xs text-muted-foreground">Manage X (Twitter) accounts whose timelines appear in Layer 3.</p>
+        <p className="text-xs text-muted-foreground">Add X (Twitter) accounts to monitor. Enter the username without the @ symbol.</p>
         <Button size="sm" onClick={() => { setShowAdd(s => !s); setForm(emptyForm); }} className="gap-1.5 text-xs">
           {showAdd ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
           {showAdd ? "Cancel" : "Add Account"}
@@ -424,34 +443,65 @@ function XAccountsTab() {
         <div className="rounded-xl border border-primary/30 p-4 space-y-3" style={{ background: "oklch(0.13 0.012 260)" }}>
           <h3 className="text-sm font-semibold">New X Account</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1"><Label className="text-xs text-muted-foreground">Username (without @) *</Label>
-              <Input placeholder="e.g. Reuters" value={form.username} onChange={e => setForm(f => ({ ...f, username: e.target.value.replace(/^@/, "") }))} className="h-8 text-sm" /></div>
-            <div className="space-y-1"><Label className="text-xs text-muted-foreground">Display Name</Label>
-              <Input placeholder="e.g. Reuters News" value={form.displayName} onChange={e => setForm(f => ({ ...f, displayName: e.target.value }))} className="h-8 text-sm" /></div>
-            <div className="space-y-1"><Label className="text-xs text-muted-foreground">Position</Label>
-              <Input type="number" min={1} value={form.position} onChange={e => setForm(f => ({ ...f, position: Number(e.target.value) }))} className="h-8 text-sm" /></div>
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground">Username (without @) *</Label>
+              <Input placeholder="e.g. Reuters" value={form.username}
+                onChange={e => setForm(f => ({ ...f, username: e.target.value.replace(/^@/, "") }))} className="h-8 text-sm" />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground">Display Name</Label>
+              <Input placeholder="e.g. Reuters News" value={form.displayName}
+                onChange={e => setForm(f => ({ ...f, displayName: e.target.value }))} className="h-8 text-sm" />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground">Position</Label>
+              <Input type="number" min={1} value={form.position}
+                onChange={e => setForm(f => ({ ...f, position: Number(e.target.value) }))} className="h-8 text-sm" />
+            </div>
           </div>
-          <div className="flex justify-end">
-            <Button size="sm" onClick={() => add.mutate({ username: form.username, displayName: form.displayName || undefined, position: form.position, isActive: form.isActive })} disabled={add.isPending} className="gap-1.5 text-xs">
+          <div className="flex items-center justify-between pt-1">
+            <label className="flex items-center gap-2 cursor-pointer text-xs text-muted-foreground">
+              Active <ToggleBtn active={form.isActive} onToggle={() => setForm(f => ({ ...f, isActive: !f.isActive }))} />
+            </label>
+            <Button size="sm"
+              onClick={() => add.mutate({ username: form.username, displayName: form.displayName || undefined, position: form.position, isActive: form.isActive })}
+              disabled={add.isPending || !form.username.trim()}
+              className="gap-1.5 text-xs">
               {add.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} Save
             </Button>
           </div>
         </div>
       )}
 
-      {isLoading ? <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div> : (
+      {isLoading ? (
+        <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
+      ) : (accounts ?? []).length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-12 gap-3 text-muted-foreground">
+          <Twitter className="w-8 h-8 opacity-40" />
+          <p className="text-sm">No X accounts yet. Click "Add Account" to get started.</p>
+        </div>
+      ) : (
         <div className="space-y-2">
           {(accounts ?? []).map(a => (
             <div key={a.id} className={cn("rounded-xl border transition-all", editingId === a.id ? "border-primary/40" : "border-border/40")} style={{ background: "oklch(0.13 0.012 260)" }}>
               {editingId === a.id ? (
                 <div className="p-4 space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="space-y-1"><Label className="text-xs text-muted-foreground">Username</Label>
-                      <Input value={editForm.username} onChange={e => setEditForm(f => ({ ...f, username: e.target.value.replace(/^@/, "") }))} className="h-8 text-sm" /></div>
-                    <div className="space-y-1"><Label className="text-xs text-muted-foreground">Display Name</Label>
-                      <Input value={editForm.displayName} onChange={e => setEditForm(f => ({ ...f, displayName: e.target.value }))} className="h-8 text-sm" /></div>
-                    <div className="space-y-1"><Label className="text-xs text-muted-foreground">Position</Label>
-                      <Input type="number" min={1} value={editForm.position} onChange={e => setEditForm(f => ({ ...f, position: Number(e.target.value) }))} className="h-8 text-sm" /></div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-muted-foreground">Username</Label>
+                      <Input value={editForm.username}
+                        onChange={e => setEditForm(f => ({ ...f, username: e.target.value.replace(/^@/, "") }))} className="h-8 text-sm" />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-muted-foreground">Display Name</Label>
+                      <Input value={editForm.displayName}
+                        onChange={e => setEditForm(f => ({ ...f, displayName: e.target.value }))} className="h-8 text-sm" />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-muted-foreground">Position</Label>
+                      <Input type="number" min={1} value={editForm.position}
+                        onChange={e => setEditForm(f => ({ ...f, position: Number(e.target.value) }))} className="h-8 text-sm" />
+                    </div>
                   </div>
                   <div className="flex items-center justify-between">
                     <label className="flex items-center gap-2 cursor-pointer text-xs text-muted-foreground">
@@ -459,7 +509,9 @@ function XAccountsTab() {
                     </label>
                     <div className="flex gap-2">
                       <Button size="sm" variant="ghost" onClick={() => setEditingId(null)} className="text-xs gap-1"><X className="w-3 h-3" />Cancel</Button>
-                      <Button size="sm" onClick={() => update.mutate({ id: a.id, data: { username: editForm.username, displayName: editForm.displayName || undefined, position: editForm.position, isActive: editForm.isActive } })} disabled={update.isPending} className="text-xs gap-1">
+                      <Button size="sm"
+                        onClick={() => update.mutate({ id: a.id, data: { username: editForm.username, displayName: editForm.displayName || undefined, position: editForm.position, isActive: editForm.isActive } })}
+                        disabled={update.isPending} className="text-xs gap-1">
                         {update.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />}Save
                       </Button>
                     </div>
@@ -507,7 +559,7 @@ function XAccountsTab() {
 
       <div className="rounded-xl border border-border/30 p-4" style={{ background: "oklch(0.12 0.01 260)" }}>
         <p className="text-xs text-muted-foreground leading-relaxed">
-          <span className="font-semibold text-foreground">Note:</span> X timelines are embedded using the official Twitter widget API. Enter the username without the @ symbol (e.g. <code className="text-sky-400/80 bg-sky-400/10 px-1 rounded text-xs">Reuters</code>). The widget loads the public profile timeline directly from X.
+          <span className="font-semibold text-foreground">Tip:</span> Tweets are fetched via X API v2 and cached for 5 minutes. After adding a new account, tweets will appear within the next refresh cycle.
         </p>
       </div>
     </div>
@@ -522,8 +574,46 @@ export default function Admin() {
   const { user, loading } = useAuth();
   const [activeTab, setActiveTab] = useState<TabId>("channels");
 
-  const guard = <AuthGuard user={user} loading={loading} />;
-  if (guard) return guard;
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "oklch(0.08 0.008 260)" }}>
+        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-6" style={{ background: "oklch(0.08 0.008 260)" }}>
+        <div className="flex flex-col items-center gap-3 text-center max-w-sm px-6">
+          <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-2"
+            style={{ background: "oklch(0.65 0.18 250 / 0.15)", border: "1px solid oklch(0.65 0.18 250 / 0.3)" }}>
+            <ShieldAlert className="w-7 h-7 text-primary" />
+          </div>
+          <h2 className="text-xl font-bold text-foreground">Authentication Required</h2>
+          <p className="text-sm text-muted-foreground">Sign in with an admin account to access the admin panel.</p>
+          <a href={getLoginUrl()} className="w-full"><Button className="w-full mt-2">Sign In</Button></a>
+          <Link href="/"><Button variant="ghost" size="sm" className="text-muted-foreground">Back to Dashboard</Button></Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (user.role !== "admin") {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-6" style={{ background: "oklch(0.08 0.008 260)" }}>
+        <div className="flex flex-col items-center gap-3 text-center max-w-sm px-6">
+          <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-2"
+            style={{ background: "oklch(0.60 0.22 25 / 0.15)", border: "1px solid oklch(0.60 0.22 25 / 0.3)" }}>
+            <ShieldAlert className="w-7 h-7 text-destructive" />
+          </div>
+          <h2 className="text-xl font-bold text-foreground">Access Denied</h2>
+          <p className="text-sm text-muted-foreground">Your account does not have admin privileges.</p>
+          <Link href="/"><Button variant="outline" className="mt-2">Back to Dashboard</Button></Link>
+        </div>
+      </div>
+    );
+  }
 
   const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
     { id: "channels", label: "News Channels", icon: <Tv2 className="w-3.5 h-3.5" /> },
@@ -533,7 +623,6 @@ export default function Admin() {
 
   return (
     <div className="min-h-screen flex flex-col" style={{ background: "oklch(0.08 0.008 260)" }}>
-      {/* Header */}
       <header className="flex items-center justify-between px-5 py-3 border-b border-border/40"
         style={{ background: "oklch(0.11 0.01 260)" }}>
         <div className="flex items-center gap-3">
@@ -554,14 +643,13 @@ export default function Admin() {
         </div>
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground hidden sm:block">
-            Signed in as <span className="text-foreground font-medium">{user?.name}</span>
+            Signed in as <span className="text-foreground font-medium">{user.name}</span>
           </span>
           <div className="w-2 h-2 rounded-full bg-green-400" />
         </div>
       </header>
 
       <div className="max-w-4xl mx-auto w-full px-4 py-6 space-y-6">
-        {/* Tabs */}
         <div className="flex gap-1 p-1 rounded-xl" style={{ background: "oklch(0.13 0.012 260)" }}>
           {tabs.map(tab => (
             <button key={tab.id} onClick={() => setActiveTab(tab.id)}
@@ -577,7 +665,6 @@ export default function Admin() {
           ))}
         </div>
 
-        {/* Tab content */}
         {activeTab === "channels" && <ChannelsTab />}
         {activeTab === "markets" && <MarketsTab />}
         {activeTab === "x" && <XAccountsTab />}

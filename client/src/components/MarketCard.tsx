@@ -8,9 +8,10 @@ import { cn } from "@/lib/utils";
 
 interface MarketCardProps {
   stream: MarketStream;
+  featured?: boolean;
 }
 
-export default function MarketCard({ stream }: MarketCardProps) {
+export default function MarketCard({ stream, featured = false }: MarketCardProps) {
   const utils = trpc.useUtils();
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [volume, setVolume] = useState(60);
