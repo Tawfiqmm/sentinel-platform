@@ -27,7 +27,7 @@ interface XTimelineCardProps {
   isLoading: boolean;
 }
 
-export default function XTimelineCard({ account, tweets = [], isLoading }: XTimelineCardProps) {
+export default function XTimelineCard({ account, tweets, isLoading }: XTimelineCardProps) {
   const utils = trpc.useUtils();
 
   const toggleActive = trpc.xAccounts.toggleActive.useMutation({
@@ -37,8 +37,8 @@ export default function XTimelineCard({ account, tweets = [], isLoading }: XTime
 
   const isOff = !account.isActive;
 
-  // Filter tweets for this account (safe guard against undefined)
-  const accountTweets = (tweets ?? []).filter(
+  // Filter tweets for this account
+  const accountTweets = tweets.filter(
     t => t.username.toLowerCase() === account.username.toLowerCase()
   );
 
