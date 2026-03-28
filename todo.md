@@ -72,20 +72,20 @@
 - [x] Final checkpoint
 
 ## Bug Fix — X (Twitter) Timelines Empty
-- [ ] Diagnose Twitter widget API failure in iframe context
-- [ ] Replace with working embed solution (nitter iframe or direct X profile embed with proper headers)
-- [ ] Ensure each card shows real tweets or a clear direct link fallback
-- [ ] Test and checkpoint
+- [x] Diagnose Twitter widget API failure in iframe context
+- [x] Replace with working embed solution (superseded by X API v2 integration)
+- [x] Ensure each card shows real tweets or a clear direct link fallback
+- [x] Test and checkpoint
 
 ## Bug Fix — X Tweets via twikit
-- [ ] Add X_USERNAME, X_PASSWORD, X_EMAIL secrets
-- [ ] Install twikit Python library and create tweet fetcher script
-- [ ] Add tweets table to DB for caching fetched tweets
-- [ ] Add tRPC endpoint to fetch/refresh tweets per account
-- [ ] Build TweetCard component with elegant dark styling
-- [ ] Update Layer 3 to display real tweet cards
-- [ ] Auto-refresh tweets every 5 minutes
-- [ ] Test and checkpoint
+- [x] Add X_USERNAME, X_PASSWORD, X_EMAIL secrets (superseded by X API v2)
+- [x] Install twikit Python library and create tweet fetcher script (superseded)
+- [x] Add tweets table to DB for caching fetched tweets
+- [x] Add tRPC endpoint to fetch/refresh tweets per account
+- [x] Build TweetCard component with elegant dark styling
+- [x] Update Layer 3 to display real tweet cards
+- [x] Auto-refresh tweets every 5 minutes
+- [x] Test and checkpoint
 
 ## X API v2 Integration
 - [x] Store X_BEARER_TOKEN, X_API_KEY, X_API_SECRET as secrets
@@ -96,4 +96,16 @@
 - [x] Update Layer 3 (XTimelineCard) to use real tweet data from tRPC
 - [x] Auto-refresh every 5 minutes
 - [x] Write vitest tests for tweets router
+- [x] Checkpoint and deliver
+
+## Layout Redesign & Admin Fix
+- [x] Redesign Layer 1: ultra-compact news strip (fixed ~180px height), 6 channels side by side
+- [x] Redesign Layer 2: 2-row x 3-col chart grid with taller cards (~280px), financial streams below in 2-col
+- [x] Redesign Layer 3: X tweet columns with fixed height (~320px)
+- [x] Ensure all three layers visible on one screen without scrolling on 1080p
+- [x] Fix admin panel: channels tab add/edit/remove working
+- [x] Fix admin panel: market streams tab add/edit/remove working
+- [x] Fix admin panel: X accounts tab add/edit/remove working
+- [x] Fix admin panel: auth guard and role check
+- [x] Test all admin CRUD operations end-to-end
 - [x] Checkpoint and deliver
