@@ -123,3 +123,8 @@
 - [x] Add per-account error handling so one failure doesn't block others
 - [x] Cache user IDs in DB to avoid repeated lookups hitting rate limits
 - [x] Checkpoint and deliver
+
+## X Tweets Deep Fix
+- [x] Deep diagnostic: test all accounts via X API and check DB state
+- [x] Fix all failing accounts and force-populate cache
+- [x] Checkpoint and deliver

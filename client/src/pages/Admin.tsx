@@ -6,7 +6,7 @@ import { Link } from "wouter";
 import {
   ArrowLeft, Plus, Pencil, Trash2, Save, X, Loader2,
   ShieldAlert, Tv2, ToggleLeft, ToggleRight, ExternalLink,
-  TrendingUp,
+  TrendingUp, RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import XLogo from "@/components/XLogo";
@@ -424,6 +424,10 @@ function XAccountsTab() {
     onSuccess: () => utils.xAccounts.list.invalidate(),
     onError: () => toast.error("Failed to update"),
   });
+  const forceRefresh = trpc.tweets.forceRefresh.useMutation({
+    onSuccess: () => { toast.success("Tweets refreshed for all accounts"); utils.tweets.list.invalidate(); },
+    onError: e => toast.error("Refresh failed: " + e.message),
+  });
 
   const startEdit = (a: XAccount) => {
     setEditingId(a.id);
@@ -434,10 +438,16 @@ function XAccountsTab() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-xs text-muted-foreground">Add X (Twitter) accounts to monitor. Enter the username without the @ symbol.</p>
-        <Button size="sm" onClick={() => { setShowAdd(s => !s); setForm(emptyForm); }} className="gap-1.5 text-xs">
-          {showAdd ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-          {showAdd ? "Cancel" : "Add Account"}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => forceRefresh.mutate()} disabled={forceRefresh.isPending} className="gap-1.5 text-xs">
+            {forceRefresh.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+            Force Refresh
+          </Button>
+          <Button size="sm" onClick={() => { setShowAdd(s => !s); setForm(emptyForm); }} className="gap-1.5 text-xs">
+            {showAdd ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+            {showAdd ? "Cancel" : "Add Account"}
+          </Button>
+        </div>
       </div>
 
       {showAdd && (

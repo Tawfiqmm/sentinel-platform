@@ -1,0 +1,78 @@
+{
+  "query": "\n-- Remove orphaned 'bloomberg' cache (old username, now stored as 'business')\nDELETE FROM cached_tweets WHERE username = 'bloomberg';\nDELETE FROM x_fetch_log WHERE username = 'bloomberg';\n\n-- Verify final state\nSELECT username, COUNT(*) as tweet_count FROM cached_tweets GROUP BY username ORDER BY username;\nSELECT username, lastFetchedAt FROM x_fetch_log ORDER BY lastFetchedAt DESC;\n",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user mxZ4mTJbpWYFTtc.9b3662ef0d28 --database 4So6RKAP7khLxYhLzh9AdE --execute \n-- Remove orphaned 'bloomberg' cache (old username, now stored as 'business')\nDELETE FROM cached_tweets WHERE username = 'bloomberg';\nDELETE FROM x_fetch_log WHERE username = 'bloomberg';\n\n-- Verify final state\nSELECT username, COUNT(*) as tweet_count FROM cached_tweets GROUP BY username ORDER BY username;\nSELECT username, lastFetchedAt FROM x_fetch_log ORDER BY lastFetchedAt DESC;\n",
+  "rows": [
+    {
+      "username": "bbcbreaking",
+      "tweet_count": "8"
+    },
+    {
+      "username": "business",
+      "tweet_count": "81"
+    },
+    {
+      "username": "ft",
+      "tweet_count": "49"
+    },
+    {
+      "username": "iranbasenews",
+      "tweet_count": "15"
+    },
+    {
+      "username": "reuters",
+      "tweet_count": "49"
+    },
+    {
+      "username": "tparsi",
+      "tweet_count": "8"
+    },
+    {
+      "username": "wsj",
+      "tweet_count": "92"
+    },
+    {
+      "username": "wsjmarkets",
+      "tweet_count": "8"
+    },
+    {
+      "username": "username",
+      "tweet_count": "lastFetchedAt"
+    },
+    {
+      "username": "iranbasenews",
+      "tweet_count": "2026-03-29 21:14:24"
+    },
+    {
+      "username": "tparsi",
+      "tweet_count": "2026-03-29 21:14:22"
+    },
+    {
+      "username": "business",
+      "tweet_count": "2026-03-29 21:14:19"
+    },
+    {
+      "username": "ft",
+      "tweet_count": "2026-03-29 21:14:17"
+    },
+    {
+      "username": "wsj",
+      "tweet_count": "2026-03-29 21:14:15"
+    },
+    {
+      "username": "wsjmarkets",
+      "tweet_count": "2026-03-29 21:14:12"
+    },
+    {
+      "username": "bbcbreaking",
+      "tweet_count": "2026-03-29 21:14:10"
+    },
+    {
+      "username": "reuters",
+      "tweet_count": "2026-03-29 21:14:08"
+    }
+  ],
+  "messages": [],
+  "stdout": "username\ttweet_count\nbbcbreaking\t8\nbusiness\t81\nft\t49\niranbasenews\t15\nreuters\t49\ntparsi\t8\nwsj\t92\nwsjmarkets\t8\nusername\tlastFetchedAt\niranbasenews\t2026-03-29 21:14:24\ntparsi\t2026-03-29 21:14:22\nbusiness\t2026-03-29 21:14:19\nft\t2026-03-29 21:14:17\nwsj\t2026-03-29 21:14:15\nwsjmarkets\t2026-03-29 21:14:12\nbbcbreaking\t2026-03-29 21:14:10\nreuters\t2026-03-29 21:14:08\n",
+  "stderr": "",
+  "execution_time_ms": 2378
+}

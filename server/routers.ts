@@ -186,11 +186,14 @@ export const appRouter = router({
       const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
       const now = Date.now();
 
-      // Check which accounts need a refresh
+      // Check which accounts need a refresh (stale TTL OR empty cache = needs refresh)
+      const cachedNow = await getCachedTweets(activeAccounts.map(a => a.username));
+      const accountsWithTweets = new Set(cachedNow.map(t => t.username));
       const staleAccounts: string[] = [];
       for (const account of activeAccounts) {
         const lastFetch = await getLastFetchTime(account.username);
-        if (!lastFetch || now - lastFetch.getTime() > CACHE_TTL_MS) {
+        const isEmpty = !accountsWithTweets.has(account.username);
+        if (!lastFetch || now - lastFetch.getTime() > CACHE_TTL_MS || isEmpty) {
           staleAccounts.push(account.username);
         }
       }
