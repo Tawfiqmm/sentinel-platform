@@ -174,7 +174,10 @@ export const appRouter = router({
      */
     list: publicProcedure.query(async () => {
       const accounts = await getAllXAccounts();
-      const activeAccounts = accounts.filter(a => a.isActive);
+      // Always normalize to lowercase for consistent DB key matching
+      const activeAccounts = accounts
+        .filter(a => a.isActive)
+        .map(a => ({ ...a, username: a.username.toLowerCase() }));
       if (activeAccounts.length === 0) return [];
 
       const bearerToken = process.env.X_BEARER_TOKEN;
