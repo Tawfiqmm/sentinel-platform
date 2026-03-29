@@ -110,3 +110,9 @@
 - [x] Set chart card height to ~340px so each chart is large and readable
 - [x] Replace Twitter bird icon (lucide Twitter) with correct X logo (SVG) throughout the app
 - [x] Checkpoint and deliver
+
+## TradingView Charts Fix (sentinel.ceo CSP issue)
+- [x] Replace TradingView iframe embed with official TradingView Advanced Chart widget script
+- [x] Ensure charts load on custom domain sentinel.ceo without CSP/X-Frame-Options blocking
+- [x] Test all 6 chart symbols load correctly
+- [x] Checkpoint and deliver
