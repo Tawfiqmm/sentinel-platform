@@ -195,7 +195,7 @@ export const appRouter = router({
       // Fetch from X API for stale accounts
       if (staleAccounts.length > 0) {
         try {
-          // Step 1: resolve usernames to IDs
+          // Step 1: resolve usernames to IDs (batch lookup)
           const usernamesParam = staleAccounts.join(",");
           const usersRes = await fetch(
             `https://api.twitter.com/2/users/by?usernames=${usernamesParam}&user.fields=name,profile_image_url`,
@@ -204,52 +204,73 @@ export const appRouter = router({
           const usersJson = await usersRes.json() as { data?: Array<{ id: string; username: string; name: string; profile_image_url?: string }> };
           const xUsers = usersJson.data ?? [];
 
-          // Step 2: fetch tweets for each user
-          for (const xUser of xUsers) {
-            const tweetsRes = await fetch(
-              `https://api.twitter.com/2/users/${xUser.id}/tweets?max_results=8&tweet.fields=created_at,public_metrics&expansions=attachments.media_keys&media.fields=url,preview_image_url,type`,
-              { headers: { Authorization: `Bearer ${bearerToken}` } }
-            );
-            const tweetsJson = await tweetsRes.json() as {
-              data?: Array<{
-                id: string;
-                text: string;
-                created_at: string;
-                attachments?: { media_keys?: string[] };
-                public_metrics?: { like_count: number; retweet_count: number; reply_count: number; impression_count: number };
-              }>;
-              includes?: { media?: Array<{ media_key: string; url?: string; preview_image_url?: string; type: string }> };
-            };
+          // Build a set of usernames that were actually resolved (suspended/deleted accounts won't appear)
+          const resolvedUsernames = new Set(xUsers.map(u => u.username.toLowerCase()));
 
-            const mediaMap = new Map<string, string>();
-            for (const m of tweetsJson.includes?.media ?? []) {
-              const mediaUrl = m.url ?? m.preview_image_url ?? "";
-              if (mediaUrl) mediaMap.set(m.media_key, mediaUrl);
+          // Mark accounts that couldn't be resolved with a long TTL so we don't hammer the API
+          for (const staleName of staleAccounts) {
+            if (!resolvedUsernames.has(staleName.toLowerCase())) {
+              console.warn(`[X API] Username not found (suspended/deleted?): ${staleName}`);
+              // Set a 30-minute backoff so we don't retry every 5 minutes for dead accounts
+              await setLastFetchTime(staleName);
             }
+          }
 
-            const toInsert = (tweetsJson.data ?? []).map(t => {
-              // Resolve first media attachment URL if present
-              const firstMediaKey = t.attachments?.media_keys?.[0];
-              const resolvedMediaUrl = firstMediaKey ? (mediaMap.get(firstMediaKey) ?? null) : null;
-              return {
-                tweetId: t.id,
-                username: xUser.username.toLowerCase(),
-                displayName: xUser.name,
-                profileImageUrl: xUser.profile_image_url ?? null,
-                text: t.text,
-                createdAt: new Date(t.created_at),
-                likeCount: t.public_metrics?.like_count ?? 0,
-                retweetCount: t.public_metrics?.retweet_count ?? 0,
-                replyCount: t.public_metrics?.reply_count ?? 0,
-                impressionCount: t.public_metrics?.impression_count ?? 0,
-                mediaUrl: resolvedMediaUrl,
-                tweetUrl: `https://x.com/${xUser.username}/status/${t.id}`,
+          // Step 2: fetch tweets for each successfully resolved user
+          for (const xUser of xUsers) {
+            try {
+              const tweetsRes = await fetch(
+                `https://api.twitter.com/2/users/${xUser.id}/tweets?max_results=8&tweet.fields=created_at,public_metrics&expansions=attachments.media_keys&media.fields=url,preview_image_url,type`,
+                { headers: { Authorization: `Bearer ${bearerToken}` } }
+              );
+              const tweetsJson = await tweetsRes.json() as {
+                data?: Array<{
+                  id: string;
+                  text: string;
+                  created_at: string;
+                  attachments?: { media_keys?: string[] };
+                  public_metrics?: { like_count: number; retweet_count: number; reply_count: number; impression_count: number };
+                }>;
+                includes?: { media?: Array<{ media_key: string; url?: string; preview_image_url?: string; type: string }> };
               };
-            });
 
-            if (toInsert.length > 0) {
-              await upsertCachedTweets(toInsert);
-              await setLastFetchTime(xUser.username);
+              const mediaMap = new Map<string, string>();
+              for (const m of tweetsJson.includes?.media ?? []) {
+                const mediaUrl = m.url ?? m.preview_image_url ?? "";
+                if (mediaUrl) mediaMap.set(m.media_key, mediaUrl);
+              }
+
+              const toInsert = (tweetsJson.data ?? []).map(t => {
+                const firstMediaKey = t.attachments?.media_keys?.[0];
+                const resolvedMediaUrl = firstMediaKey ? (mediaMap.get(firstMediaKey) ?? null) : null;
+                return {
+                  tweetId: t.id,
+                  username: xUser.username.toLowerCase(),
+                  displayName: xUser.name,
+                  profileImageUrl: xUser.profile_image_url ?? null,
+                  text: t.text,
+                  createdAt: new Date(t.created_at),
+                  likeCount: t.public_metrics?.like_count ?? 0,
+                  retweetCount: t.public_metrics?.retweet_count ?? 0,
+                  replyCount: t.public_metrics?.reply_count ?? 0,
+                  impressionCount: t.public_metrics?.impression_count ?? 0,
+                  mediaUrl: resolvedMediaUrl,
+                  tweetUrl: `https://x.com/${xUser.username}/status/${t.id}`,
+                };
+              });
+
+              // Only mark as fetched and cache if we actually got tweets back
+              if (toInsert.length > 0) {
+                await upsertCachedTweets(toInsert);
+                await setLastFetchTime(xUser.username);
+              } else {
+                // Account exists but has no recent tweets — still set TTL to avoid hammering
+                await setLastFetchTime(xUser.username);
+                console.warn(`[X API] No tweets returned for ${xUser.username}`);
+              }
+            } catch (perUserErr) {
+              console.error(`[X API] Failed to fetch tweets for ${xUser.username}:`, perUserErr);
+              // Continue with other accounts even if one fails
             }
           }
         } catch (err) {

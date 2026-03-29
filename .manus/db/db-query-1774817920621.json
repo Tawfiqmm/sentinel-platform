@@ -1,0 +1,58 @@
+{
+  "query": "\n-- Clear stale cached tweets for all accounts so they re-fetch fresh\nDELETE FROM cached_tweets WHERE username IN ('BBCBreaking', 'WSJmarkets', 'OSINTdefender', 'BBCbreaking', 'WSJMarkets');\n\n-- Remove OSINTdefender since the account is suspended/deleted on X\nDELETE FROM x_accounts WHERE LOWER(username) = LOWER('OSINTdefender');\n\n-- Show remaining accounts\nSELECT id, username, displayName, isActive FROM x_accounts ORDER BY position;\n",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user mxZ4mTJbpWYFTtc.9b3662ef0d28 --database 4So6RKAP7khLxYhLzh9AdE --execute \n-- Clear stale cached tweets for all accounts so they re-fetch fresh\nDELETE FROM cached_tweets WHERE username IN ('BBCBreaking', 'WSJmarkets', 'OSINTdefender', 'BBCbreaking', 'WSJMarkets');\n\n-- Remove OSINTdefender since the account is suspended/deleted on X\nDELETE FROM x_accounts WHERE LOWER(username) = LOWER('OSINTdefender');\n\n-- Show remaining accounts\nSELECT id, username, displayName, isActive FROM x_accounts ORDER BY position;\n",
+  "rows": [
+    {
+      "id": "1",
+      "username": "Reuters",
+      "displayName": "Reuters",
+      "isActive": "1"
+    },
+    {
+      "id": "30001",
+      "username": "tparsi",
+      "displayName": "Trita Parsi",
+      "isActive": "1"
+    },
+    {
+      "id": "30003",
+      "username": "IranBaseNews",
+      "displayName": " IRAN NEWS 24/7",
+      "isActive": "1"
+    },
+    {
+      "id": "2",
+      "username": "BBCBreaking",
+      "displayName": "BBC Breaking News",
+      "isActive": "1"
+    },
+    {
+      "id": "3",
+      "username": "WSJmarkets",
+      "displayName": "WSJmarkets",
+      "isActive": "1"
+    },
+    {
+      "id": "4",
+      "username": "WSJ",
+      "displayName": "Wall Street Journal",
+      "isActive": "1"
+    },
+    {
+      "id": "5",
+      "username": "FT",
+      "displayName": "Financial Times",
+      "isActive": "1"
+    },
+    {
+      "id": "6",
+      "username": "business",
+      "displayName": "Bloomberg",
+      "isActive": "1"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tusername\tdisplayName\tisActive\n1\tReuters\tReuters\t1\n30001\ttparsi\tTrita Parsi\t1\n30003\tIranBaseNews\t IRAN NEWS 24/7\t1\n2\tBBCBreaking\tBBC Breaking News\t1\n3\tWSJmarkets\tWSJmarkets\t1\n4\tWSJ\tWall Street Journal\t1\n5\tFT\tFinancial Times\t1\n6\tbusiness\tBloomberg\t1\n",
+  "stderr": "",
+  "execution_time_ms": 2060
+}

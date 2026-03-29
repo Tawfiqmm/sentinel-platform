@@ -116,3 +116,10 @@
 - [x] Ensure charts load on custom domain sentinel.ceo without CSP/X-Frame-Options blocking
 - [x] Test all 6 chart symbols load correctly
 - [x] Checkpoint and deliver
+
+## X Tweet Fetching Fix
+- [x] Diagnose which accounts fail and why (API test for BBCBreaking, OSINTdefender, WSJmarkets)
+- [x] Fix user ID lookup and tweet fetch logic for all accounts
+- [x] Add per-account error handling so one failure doesn't block others
+- [x] Cache user IDs in DB to avoid repeated lookups hitting rate limits
+- [x] Checkpoint and deliver
