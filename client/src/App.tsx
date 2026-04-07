@@ -7,12 +7,25 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 import Admin from "./pages/Admin";
 import Landing from "./pages/Landing";
+import { useAuth } from "./_core/hooks/useAuth";
+
+// ─── Smart root route: Landing for guests, Dashboard for authenticated users ──
+function RootRoute() {
+  const { isAuthenticated, loading } = useAuth();
+
+  // While auth state is loading, show the landing page (avoids flash of dashboard)
+  if (loading || !isAuthenticated) {
+    return <Landing />;
+  }
+
+  return <Home />;
+}
 
 function Router() {
   return (
     <Switch>
-      <Route path={"/"} component={Home} />
-      <Route path={"/landing"} component={Landing} />
+      <Route path={"/"} component={RootRoute} />
+      <Route path={"/dashboard"} component={Home} />
       <Route path={"/admin"} component={Admin} />
       <Route path={"/404"} component={NotFound} />
       <Route component={NotFound} />

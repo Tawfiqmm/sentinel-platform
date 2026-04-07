@@ -5,7 +5,7 @@ import MarketCard from "@/components/MarketCard";
 import XTimelineCard from "@/components/XTimelineCard";
 import ConflictMap, { ConflictEvent, getEventColor } from "@/components/ConflictMap";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
 import { toast } from "sonner";
 import {
   Settings, Tv2, Loader2, VolumeX, TrendingUp,
@@ -413,14 +413,7 @@ export default function Home() {
   const { data: tweets, isLoading: tweetsLoading } = trpc.tweets.list.useQuery(
     undefined, { refetchInterval: 5 * 60 * 1000 }
   );
-  const { user, isAuthenticated, loading: authLoading } = useAuth();
-  const [, setLocation] = useLocation();
-  // Redirect unauthenticated users to landing page
-  useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
-      setLocation("/landing");
-    }
-  }, [isAuthenticated, authLoading, setLocation]);
+  const { user } = useAuth();
 
   // ── State ──────────────────────────────────────────────────────────────────
   const [broadcastMode, setBroadcastMode] = useState(false);

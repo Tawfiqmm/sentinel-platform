@@ -174,3 +174,8 @@
 - [x] Add Analytics tab to top nav bar
 - [x] Analytics tab shows "Coming Soon" panel when clicked
 - [x] Test and checkpoint
+
+## Routing Fix (Apr 2026)
+- [x] Make root URL / show landing page for unauthenticated users (sentinel.ceo opens to landing)
+- [x] After email login, redirect to / (RootRoute handles auth gating)
+- [x] /dashboard route shows the main intelligence dashboard (authenticated only)
