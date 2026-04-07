@@ -135,3 +135,6 @@
 - [x] Replace section headers with persistent sticky top navigation tabs
 - [x] Unify card visual spec across all card types (same border, padding, header height)
 - [x] Add collapsible right sidebar for conflict event detail (replaces floating popup)
+
+## Bug Fix — Infinite Re-render Loop (Apr 2026)
+- [x] Fix "Maximum update depth exceeded" caused by IntersectionObserver scroll-spy and unstable useEffect deps in Home.tsx

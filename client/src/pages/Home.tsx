@@ -1,5 +1,5 @@
 import { trpc } from "@/lib/trpc";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import ChannelCard from "@/components/ChannelCard";
 import MarketCard from "@/components/MarketCard";
 import XTimelineCard from "@/components/XTimelineCard";
@@ -223,6 +223,8 @@ export default function Home() {
   const mapRef = useRef<HTMLElement>(null);
   const marketsRef = useRef<HTMLElement>(null);
   const socialRef = useRef<HTMLElement>(null);
+  // Guard: prevents scroll-spy from firing while we are programmatically scrolling
+  const scrollingProgrammatically = useRef(false);
 
   const activeChannels = channels ?? [];
   const activeMarkets = marketStreams ?? [];
@@ -230,7 +232,7 @@ export default function Home() {
   const tvCharts = activeMarkets.filter(m => m.type === "tradingview");
   const ytStreams = activeMarkets.filter(m => m.type === "youtube");
 
-  // Scroll to section when tab changes
+  // Scroll to section when tab changes (guard against triggering scroll-spy)
   useEffect(() => {
     const refs: Record<TabId, React.RefObject<HTMLElement | null>> = {
       news: newsRef,
@@ -238,10 +240,16 @@ export default function Home() {
       markets: marketsRef,
       social: socialRef,
     };
-    refs[activeTab]?.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const el = refs[activeTab]?.current;
+    if (!el) return;
+    scrollingProgrammatically.current = true;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    // Clear the guard after the smooth scroll animation completes (~600ms)
+    const timer = setTimeout(() => { scrollingProgrammatically.current = false; }, 700);
+    return () => clearTimeout(timer);
   }, [activeTab]);
 
-  // Track active tab on scroll
+  // Track active tab on scroll (ignored during programmatic scrolls)
   useEffect(() => {
     const sections: { id: TabId; ref: React.RefObject<HTMLElement | null> }[] = [
       { id: "news", ref: newsRef },
@@ -251,9 +259,12 @@ export default function Home() {
     ];
     const observer = new IntersectionObserver(
       entries => {
+        if (scrollingProgrammatically.current) return;
         const visible = entries.filter(e => e.isIntersecting);
         if (visible.length > 0) {
-          const top = visible.reduce((a, b) => a.boundingClientRect.top < b.boundingClientRect.top ? a : b);
+          const top = visible.reduce((a, b) =>
+            a.boundingClientRect.top < b.boundingClientRect.top ? a : b
+          );
           const found = sections.find(s => s.ref.current === top.target);
           if (found) setActiveTab(found.id);
         }
@@ -264,10 +275,18 @@ export default function Home() {
     return () => observer.disconnect();
   }, []);
 
-  const handleEventSelect = (event: ConflictEvent) => {
+  const handleEventSelect = useCallback((event: ConflictEvent) => {
     setSelectedEvent(event);
     setSidebarOpen(true);
-  };
+  }, []);
+
+  const handleEventCountChange = useCallback((count: number) => {
+    setConflictEventCount(count);
+  }, []);
+
+  const handleLastUpdatedChange = useCallback((date: Date) => {
+    setConflictLastUpdated(date);
+  }, []);
 
   const tabs: { id: TabId; label: string; icon: React.ReactNode; count?: number }[] = [
     {
@@ -483,8 +502,8 @@ export default function Home() {
           <ConflictMap
             style={{ height: "520px", width: "100%" }}
             onEventSelect={handleEventSelect}
-            onEventCountChange={setConflictEventCount}
-            onLastUpdatedChange={setConflictLastUpdated}
+            onEventCountChange={handleEventCountChange}
+            onLastUpdatedChange={handleLastUpdatedChange}
           />
         </section>
 
