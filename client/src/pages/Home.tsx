@@ -49,6 +49,20 @@ function PanelHeader({
   );
 }
 
+// ─── UTC Clock ───────────────────────────────────────────────────────────────
+function UtcClock() {
+  const [time, setTime] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setTime(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <span className="text-[10px] font-mono text-muted-foreground shrink-0">
+      {time.toUTCString().slice(17, 25)} UTC
+    </span>
+  );
+}
+
 // ─── Market Price Ticker ──────────────────────────────────────────────────────
 // Market open/closed: NYSE 9:30am-4pm ET (Mon-Fri), NYMEX 6pm-5pm ET (Sun-Fri)
 // We use a simple heuristic based on UTC time
@@ -228,10 +242,35 @@ function NewsHeadlineFeed() {
 }
 
 // ─── Event Detail Sidebar ─────────────────────────────────────────────────────
+// SVG sparkline for price data
+function PriceSparkline({ points, color }: { points: Array<{ t: number; v: number }>; color: string }) {
+  if (points.length < 2) return <div className="h-10 flex items-center justify-center text-[10px] text-muted-foreground">No data</div>;
+  const W = 280; const H = 48;
+  const vals = points.map(p => p.v);
+  const min = Math.min(...vals); const max = Math.max(...vals);
+  const range = max - min || 1;
+  const xs = points.map((_, i) => (i / (points.length - 1)) * W);
+  const ys = vals.map(v => H - ((v - min) / range) * (H - 4) - 2);
+  const d = xs.map((x, i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${ys[i].toFixed(1)}`).join(' ');
+  const isUp = vals[vals.length - 1] >= vals[0];
+  const lineColor = isUp ? '#22c55e' : '#ef4444';
+  return (
+    <svg width="100%" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ height: '48px' }}>
+      <path d={d} fill="none" stroke={lineColor} strokeWidth="1.5" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function EventDetailSidebar({ event, open, onClose }: {
   event: ConflictEvent | null; open: boolean; onClose: () => void;
 }) {
   const color = event ? getEventColor(event.eventType) : null;
+  // Fetch Oil and Gold sparklines when an event is selected
+  const sparklineSymbols = useMemo(() => ['CL=F', 'GC=F'], []);
+  const { data: sparklineData } = trpc.marketPrices.sparkline.useQuery(
+    { symbols: sparklineSymbols },
+    { enabled: open && event !== null, staleTime: 5 * 60 * 1000 }
+  );
   return (
     <Sheet open={open} onOpenChange={v => { if (!v) onClose(); }}>
       <SheetContent
@@ -287,6 +326,29 @@ function EventDetailSidebar({ event, open, onClose }: {
                 <p className="text-xs text-muted-foreground leading-relaxed">{event.notes}</p>
               </div>
             )}
+            {/* Oil & Gold sparklines */}
+            <div className="pt-2 border-t" style={{ borderColor: "oklch(0.20 0.015 260)" }}>
+              <p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-2">Market Reaction (Today)</p>
+              {sparklineData ? (
+                <div className="space-y-2">
+                  {sparklineData.map(s => (
+                    <div key={s.symbol}>
+                      <div className="flex items-center justify-between mb-0.5">
+                        <span className="text-[10px] text-muted-foreground">{s.symbol === 'CL=F' ? 'Oil (WTI)' : 'Gold'}</span>
+                        {s.currentPrice != null && (
+                          <span className="text-[10px] font-mono text-foreground">${s.currentPrice.toFixed(2)}</span>
+                        )}
+                      </div>
+                      <PriceSparkline points={s.points} color={s.symbol === 'CL=F' ? '#f59e0b' : '#eab308'} />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="h-10 flex items-center justify-center text-[10px] text-muted-foreground">
+                  Loading market data...
+                </div>
+              )}
+            </div>
             <div>
               <p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-1">Coordinates</p>
               <p className="text-xs font-mono text-muted-foreground">{event.lat.toFixed(4)}, {event.lng.toFixed(4)}</p>
@@ -415,84 +477,37 @@ export default function Home() {
         className="flex items-center gap-3 px-3 shrink-0"
         style={{ height: "28px", background: "oklch(0.065 0.006 260)", borderBottom: "1px solid oklch(0.14 0.012 260)" }}
       >
-        {/* Live indicator */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <Radio className="w-2.5 h-2.5 animate-pulse" style={{ color: "#ff3b30" }} />
-          <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#ff3b30" }}>Live</span>
+                {/* Market price ticker — fills most of the bar */}
+        <div className="flex-1 overflow-hidden">
+          <MarketPriceTicker />
         </div>
-        <div className="w-px h-3 shrink-0" style={{ background: "oklch(0.20 0.015 260)" }} />
-
-        {/* System stats */}
-        <div className="flex items-center gap-1 shrink-0">
-          <Tv2 className="w-2.5 h-2.5 text-muted-foreground" />
-          <span className="text-[10px] text-muted-foreground">
-            <span className="text-foreground font-medium">{activeChannels.filter(c => c.isActive).length}</span> ch
-          </span>
-        </div>
+        {/* Conflict event count */}
         {conflictEventCount > 0 && (
           <>
             <div className="w-px h-3 shrink-0" style={{ background: "oklch(0.20 0.015 260)" }} />
             <div className="flex items-center gap-1 shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: "#ff3b30" }} />
+              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: "#ff3b30", boxShadow: "0 0 4px #ff3b30" }} />
               <span className="text-[10px] text-muted-foreground">
                 <span className="text-foreground font-medium">{conflictEventCount}</span> events
               </span>
             </div>
           </>
         )}
-        {conflictLastUpdated && (
+        {/* UTC clock */}
+        <div className="w-px h-3 shrink-0" style={{ background: "oklch(0.20 0.015 260)" }} />
+        <UtcClock />
+        {/* Admin link */}
+        {user?.role === "admin" && (
           <>
             <div className="w-px h-3 shrink-0" style={{ background: "oklch(0.20 0.015 260)" }} />
-            <div className="flex items-center gap-1 shrink-0">
-              <Clock className="w-2.5 h-2.5 text-muted-foreground" />
-              <span className="text-[10px] text-muted-foreground">
-                {conflictLastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-              </span>
-            </div>
-          </>
-        )}
-
-        {/* Market price ticker — fills remaining space */}
-        <div className="w-px h-3 shrink-0" style={{ background: "oklch(0.20 0.015 260)" }} />
-        <div className="flex-1 overflow-hidden">
-          <MarketPriceTicker />
-        </div>
-
-        {/* Right: admin + broadcast toggle */}
-        <div className="flex items-center gap-2 shrink-0 ml-auto">
-          {soloChannelId !== null && (
-            <button onClick={() => setSoloChannelId(null)}
-              className="flex items-center gap-1 text-[10px] px-2 py-0.5 rounded"
-              style={{ background: "oklch(0.65 0.18 250 / 0.15)", color: "oklch(0.75 0.18 250)", border: "1px solid oklch(0.65 0.18 250 / 0.3)" }}>
-              <VolumeX className="w-2.5 h-2.5" /> Clear Solo
-            </button>
-          )}
-          <button
-            onClick={() => setBroadcastMode(m => !m)}
-            className={cn(
-              "flex items-center gap-1 text-[10px] px-2 py-0.5 rounded transition-colors",
-              broadcastMode
-                ? "text-white"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-            style={{
-              background: broadcastMode ? "oklch(0.65 0.18 15 / 0.25)" : "transparent",
-              border: `1px solid ${broadcastMode ? "oklch(0.65 0.18 15 / 0.5)" : "oklch(0.22 0.015 260)"}`,
-            }}
-            title="Toggle broadcast mode — expands one video channel"
-          >
-            {broadcastMode ? <Minimize2 className="w-2.5 h-2.5" /> : <Maximize2 className="w-2.5 h-2.5" />}
-            {broadcastMode ? "Exit Broadcast" : "Broadcast"}
-          </button>
-          {user?.role === "admin" && (
             <Link href="/admin">
               <button className="flex items-center gap-1 text-[10px] px-2 py-0.5 rounded text-muted-foreground hover:text-foreground transition-colors"
                 style={{ border: "1px solid oklch(0.22 0.015 260)" }}>
                 <Settings className="w-2.5 h-2.5" /> Admin
               </button>
             </Link>
-          )}
-        </div>
+          </>
+        )}
       </div>
 
       {/* ── 2. Navigation Bar (44px) ─────────────────────────────────────────── */}
@@ -538,8 +553,8 @@ export default function Home() {
         {/* Right panel tabs */}
         <div className="flex items-stretch h-full ml-auto border-l shrink-0" style={{ borderColor: "oklch(0.20 0.015 260)" }}>
           {[
-            { id: false, label: "Map + Markets", icon: <MapIcon className="w-3 h-3" /> },
-            { id: true,  label: "Map Expanded",  icon: <Maximize2 className="w-3 h-3" /> },
+            { id: false, label: "Overview",  icon: <MapIcon className="w-3 h-3" /> },
+            { id: true,  label: "Map Focus", icon: <Maximize2 className="w-3 h-3" /> },
           ].map(tab => (
             <button
               key={String(tab.id)}
@@ -569,7 +584,7 @@ export default function Home() {
         <div
           className="flex flex-col border-r overflow-hidden"
           style={{
-            width: broadcastMode ? "55%" : "40%",
+            width: broadcastMode ? "55%" : leftPanel === "news-video" ? "45%" : "40%",
             borderColor: "oklch(0.20 0.015 260)",
             transition: "width 0.3s ease",
           }}
@@ -625,6 +640,23 @@ export default function Home() {
                   <span className="text-[10px] text-muted-foreground">
                     {activeChannels.filter(c => c.isActive).length} channels
                   </span>
+                }
+                actions={
+                  <button
+                    onClick={() => setBroadcastMode(m => !m)}
+                    className={cn(
+                      "flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded transition-colors",
+                      broadcastMode ? "text-white" : "text-muted-foreground hover:text-foreground"
+                    )}
+                    style={{
+                      background: broadcastMode ? "oklch(0.65 0.18 15 / 0.25)" : "oklch(0.13 0.01 260)",
+                      border: `1px solid ${broadcastMode ? "oklch(0.65 0.18 15 / 0.5)" : "oklch(0.22 0.015 260)"}`,
+                    }}
+                    title="Toggle broadcast mode"
+                  >
+                    {broadcastMode ? <Minimize2 className="w-2.5 h-2.5" /> : <Maximize2 className="w-2.5 h-2.5" />}
+                    {broadcastMode ? "Exit" : "Broadcast"}
+                  </button>
                 }
               />
               <div className="flex-1 overflow-y-auto p-2 space-y-3">
@@ -696,7 +728,7 @@ export default function Home() {
                 ) : activeXAccounts.length === 0 ? (
                   <div className="flex items-center justify-center h-24 text-muted-foreground text-xs">No X accounts configured.</div>
                 ) : (
-                  <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gridAutoRows: "420px" }}>
+                  <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gridAutoRows: "280px" }}>
                     {activeXAccounts.map(account => (
                       <CardShell key={account.id} style={{ height: "420px" }}>
                         <XTimelineCard account={account} tweets={tweets ?? []} isLoading={tweetsLoading} />

@@ -152,3 +152,11 @@
 
 ## Bug Fix — TradingView contentWindow Error (Apr 2026)
 - [x] Fix "contentWindow is not available" error from TradingView widget when chart container is hidden/shown
+
+## Dashboard Refinements Round 2 (Apr 2026)
+- [x] Widen left column to 45% in video mode, 40% in text/social mode
+- [x] Rename right panel tabs: "Map + Markets" -> "Overview", "Map Expanded" -> "Map Focus"
+- [x] Move Broadcast Mode toggle from nav bar into Live Video panel header
+- [x] Reduce X feed card height from 420px to 280px for denser signal scanning
+- [x] Clean up status bar: remove LIVE badge and last-updated timestamp, keep only market ticker + UTC clock
+- [x] Add Oil/Gold sparkline (1-day intraday) to conflict event detail sidebar

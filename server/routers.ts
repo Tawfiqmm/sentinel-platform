@@ -531,9 +531,34 @@ export const appRouter = router({
           : { symbol: symbols[i].symbol, label: symbols[i].label, unit: symbols[i].unit, price: null, change: null, changePercent: null, currency: "USD" }
       );
     }),
+    // Returns 1-day intraday price series for sparkline rendering
+    sparkline: publicProcedure
+      .input(z.object({ symbols: z.array(z.string()).min(1).max(5) }))
+      .query(async ({ input }) => {
+        const results = await Promise.allSettled(
+          input.symbols.map(async (symbol) => {
+            const data = await callDataApi("YahooFinance/get_stock_chart", {
+              query: { symbol, interval: "5m", range: "1d", includeAdjustedClose: false },
+            }) as { chart?: { result?: Array<{ timestamp?: number[]; indicators?: { quote?: Array<{ close?: (number | null)[] }> }; meta?: { regularMarketPrice?: number } }> } };
+            const result = data?.chart?.result?.[0];
+            const timestamps = result?.timestamp ?? [];
+            const closes = result?.indicators?.quote?.[0]?.close ?? [];
+            const points: Array<{ t: number; v: number }> = [];
+            for (let i = 0; i < timestamps.length; i++) {
+              if (closes[i] != null) points.push({ t: timestamps[i] * 1000, v: closes[i]! });
+            }
+            return { symbol, points, currentPrice: result?.meta?.regularMarketPrice ?? null };
+          })
+        );
+        return results.map((r, i) =>
+          r.status === "fulfilled"
+            ? r.value
+            : { symbol: input.symbols[i], points: [], currentPrice: null }
+        );
+      }),
   }),
 
-  // ─── News Feed (Google News RSS) ─────────────────────────────────────────
+  // ─── News Feed (Google News RSS) ─────────────────────────────────────────────────────
   newsFeed: router({
     // Returns latest headlines from Google News RSS for a given topic
     headlines: publicProcedure
