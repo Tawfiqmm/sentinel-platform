@@ -166,3 +166,11 @@
 - [x] Add prominent instrument selector strip with live price, change %, and mini sparkline per instrument
 - [x] Selected instrument highlighted; clicking switches the main chart instantly
 - [x] Test and checkpoint
+
+## Landing Page & Navigation (Apr 2026)
+- [x] Build professional landing page that matches the dashboard theme (dark, intelligence-focused)
+- [x] Add email-only login form on landing page (enter email -> access dashboard)
+- [x] Wire email login to existing Manus OAuth or add email OTP backend
+- [x] Add Analytics tab to top nav bar
+- [x] Analytics tab shows "Coming Soon" panel when clicked
+- [x] Test and checkpoint

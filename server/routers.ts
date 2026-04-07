@@ -6,10 +6,13 @@ import {
   deleteXAccount, getAllXAccounts, getXAccountById, insertXAccount, updateXAccount,
   getCachedTweets, upsertCachedTweets, getLastFetchTime, setLastFetchTime,
   getCachedConflictEvents, upsertConflictEvents, getConflictLastFetch, pruneOldConflictEvents,
+  getUserByEmail,
 } from "./db";
 import { COOKIE_NAME } from "@shared/const";
 import { callDataApi } from "./_core/dataApi";
 import { getSessionCookieOptions } from "./_core/cookies";
+import { sdk } from "./_core/sdk";
+import { ONE_YEAR_MS } from "@shared/const";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 
@@ -70,6 +73,21 @@ export const appRouter = router({
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
       return { success: true } as const;
     }),
+    emailLogin: publicProcedure
+      .input(z.object({ email: z.string().email() }))
+      .mutation(async ({ input, ctx }) => {
+        const user = await getUserByEmail(input.email);
+        if (!user) {
+          throw new TRPCError({ code: "UNAUTHORIZED", message: "Email not recognised. Access is restricted to approved users." });
+        }
+        const sessionToken = await sdk.createSessionToken(user.openId, {
+          name: user.name || "",
+          expiresInMs: ONE_YEAR_MS,
+        });
+        const cookieOptions = getSessionCookieOptions(ctx.req);
+        ctx.res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
+        return { success: true, user: { name: user.name, email: user.email } };
+      }),
   }),
 
   // ─── News Channels ────────────────────────────────────────────────────────

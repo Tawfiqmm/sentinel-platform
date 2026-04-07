@@ -5,7 +5,8 @@ import MarketCard from "@/components/MarketCard";
 import XTimelineCard from "@/components/XTimelineCard";
 import ConflictMap, { ConflictEvent, getEventColor } from "@/components/ConflictMap";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
+import { toast } from "sonner";
 import {
   Settings, Tv2, Loader2, VolumeX, TrendingUp,
   Map as MapIcon, ExternalLink, AlertTriangle,
@@ -412,7 +413,14 @@ export default function Home() {
   const { data: tweets, isLoading: tweetsLoading } = trpc.tweets.list.useQuery(
     undefined, { refetchInterval: 5 * 60 * 1000 }
   );
-  const { user } = useAuth();
+  const { user, isAuthenticated, loading: authLoading } = useAuth();
+  const [, setLocation] = useLocation();
+  // Redirect unauthenticated users to landing page
+  useEffect(() => {
+    if (!authLoading && !isAuthenticated) {
+      setLocation("/landing");
+    }
+  }, [isAuthenticated, authLoading, setLocation]);
 
   // ── State ──────────────────────────────────────────────────────────────────
   const [broadcastMode, setBroadcastMode] = useState(false);
@@ -424,7 +432,7 @@ export default function Home() {
   const [conflictEventCount, setConflictEventCount] = useState(0);
   const [conflictLastUpdated, setConflictLastUpdated] = useState<Date | null>(null);
   // Left panel: which sub-panel is shown
-  const [leftPanel, setLeftPanel] = useState<"news-video" | "news-text" | "social">("news-text");
+  const [leftPanel, setLeftPanel] = useState<"news-video" | "news-text" | "social" | "analytics">("news-text");
   // Right panel: map expanded or compact
   const [mapExpanded, setMapExpanded] = useState(false);
 
@@ -536,6 +544,7 @@ export default function Home() {
             { id: "news-text" as const, label: "Headlines", icon: <Newspaper className="w-3 h-3" /> },
             { id: "news-video" as const, label: "Live Video", icon: <Tv2 className="w-3 h-3" /> },
             { id: "social" as const, label: "Social", icon: <XLogo className="w-3 h-3" /> },
+            { id: "analytics" as const, label: "Analytics", icon: <TrendingUp className="w-3 h-3" /> },
           ].map(tab => (
             <button
               key={tab.id}
@@ -711,7 +720,7 @@ export default function Home() {
                 )}
               </div>
             </div>
-          ) : (
+          ) : leftPanel === "social" ? (
             /* SOCIAL / X FEEDS */
             <div className="flex flex-col h-full">
               <PanelHeader
@@ -740,6 +749,34 @@ export default function Home() {
                     ))}
                   </div>
                 )}
+              </div>
+            </div>
+          ) : (
+            /* ANALYTICS — Coming Soon */
+            <div className="flex flex-col h-full">
+              <PanelHeader
+                icon={<TrendingUp className="w-3.5 h-3.5" />}
+                label="Analytics"
+              />
+              <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6">
+                <div
+                  className="w-14 h-14 rounded-2xl flex items-center justify-center"
+                  style={{ background: "oklch(0.55 0.18 250 / 0.12)", border: "1px solid oklch(0.55 0.18 250 / 0.25)" }}
+                >
+                  <TrendingUp className="w-7 h-7" style={{ color: "oklch(0.65 0.18 250)" }} />
+                </div>
+                <div className="text-center">
+                  <h3 className="text-sm font-bold text-foreground mb-1">Analytics</h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed max-w-[220px]">
+                    Event trend analysis, conflict heatmaps, and market correlation charts are coming soon.
+                  </p>
+                </div>
+                <span
+                  className="text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full"
+                  style={{ background: "oklch(0.55 0.18 250 / 0.12)", color: "oklch(0.65 0.18 250)", border: "1px solid oklch(0.55 0.18 250 / 0.3)" }}
+                >
+                  Coming Soon
+                </span>
               </div>
             </div>
           )}
