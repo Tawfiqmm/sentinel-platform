@@ -128,3 +128,10 @@
 - [x] Deep diagnostic: test all accounts via X API and check DB state
 - [x] Fix all failing accounts and force-populate cache
 - [x] Checkpoint and deliver
+
+## Layout Improvements (Apr 2026)
+- [x] Move Conflict Map to full-width hero section between Layer 1 and Layer 2
+- [x] Add global status bar at top of page (event count, channel count, market status, last refresh)
+- [x] Replace section headers with persistent sticky top navigation tabs
+- [x] Unify card visual spec across all card types (same border, padding, header height)
+- [x] Add collapsible right sidebar for conflict event detail (replaces floating popup)

@@ -88,3 +88,23 @@ export const xFetchLog = mysqlTable("x_fetch_log", {
 });
 
 export type XFetchLog = typeof xFetchLog.$inferSelect;
+
+// Cached conflict events from ACLED API — refreshed every 30 minutes
+export const conflictEvents = mysqlTable("conflict_events", {
+  id: int("id").autoincrement().primaryKey(),
+  acledId: varchar("acledId", { length: 64 }).notNull().unique(),
+  eventDate: varchar("eventDate", { length: 20 }).notNull(),
+  eventType: varchar("eventType", { length: 100 }).notNull(),
+  subEventType: varchar("subEventType", { length: 100 }),
+  actor1: varchar("actor1", { length: 255 }),
+  country: varchar("country", { length: 100 }).notNull(),
+  location: varchar("location", { length: 255 }).notNull(),
+  lat: text("lat").notNull(),
+  lng: text("lng").notNull(),
+  notes: text("notes"),
+  fatalities: int("fatalities").notNull().default(0),
+  fetchedAt: timestamp("fetchedAt").defaultNow().notNull(),
+});
+
+export type ConflictEvent = typeof conflictEvents.$inferSelect;
+export type InsertConflictEvent = typeof conflictEvents.$inferInsert;

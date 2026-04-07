@@ -45,8 +45,8 @@ export default function XTimelineCard({ account, tweets, isLoading }: XTimelineC
 
   return (
     <div className={cn(
-      "relative flex flex-col rounded-lg overflow-hidden border transition-all duration-300 h-full",
-      isOff ? "border-border/20 opacity-50" : "border-border/50 channel-card-active"
+      "relative flex flex-col overflow-hidden transition-all duration-300 h-full",
+      isOff ? "opacity-50" : "channel-card-active"
     )} style={{ background: "oklch(0.12 0.01 260)" }}>
 
       {/* Header */}

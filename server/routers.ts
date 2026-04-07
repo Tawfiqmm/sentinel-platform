@@ -5,6 +5,7 @@ import {
   deleteMarketStream, getAllMarketStreams, getMarketStreamById, insertMarketStream, updateMarketStream,
   deleteXAccount, getAllXAccounts, getXAccountById, insertXAccount, updateXAccount,
   getCachedTweets, upsertCachedTweets, getLastFetchTime, setLastFetchTime,
+  getCachedConflictEvents, upsertConflictEvents, getConflictLastFetch, pruneOldConflictEvents,
 } from "./db";
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
@@ -380,6 +381,119 @@ export const appRouter = router({
         await updateXAccount(input.id, { isActive: input.isActive });
         return { success: true };
       }),
+  }),
+
+  // ─── Conflict Map (ACLED) ────────────────────────────────────────────────────────────────────────
+  conflictMap: router({
+    /**
+     * Returns conflict events for the map.
+     * Uses a 30-minute cache backed by the conflict_events table.
+     * Fetches from ACLED API using OAuth Bearer token when cache is stale.
+     */
+    events: publicProcedure.query(async () => {
+      const CACHE_TTL_MS = 30 * 60 * 1000;
+      const now = Date.now();
+      const lastFetch = await getConflictLastFetch();
+      const isFresh = lastFetch && now - lastFetch.getTime() < CACHE_TTL_MS;
+
+      if (!isFresh) {
+        const acledKey = process.env.ACLED_API_KEY;
+        if (acledKey) {
+          try {
+            const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+            const dateFrom = thirtyDaysAgo.toISOString().slice(0, 10).replace(/-/g, "/");
+            const dateTo = new Date().toISOString().slice(0, 10).replace(/-/g, "/");
+            const url = new URL("https://acleddata.com/api/acled/read");
+            url.searchParams.set("event_date", dateFrom);
+            url.searchParams.set("event_date_where", "BETWEEN");
+            url.searchParams.set("event_date_to", dateTo);
+            url.searchParams.set("event_type", "Explosions/Remote violence|Battles|Violence against civilians");
+            url.searchParams.set("fields", "data_id|event_date|event_type|sub_event_type|actor1|country|location|latitude|longitude|notes|fatalities");
+            url.searchParams.set("limit", "500");
+            url.searchParams.set("_format", "json");
+
+            const res = await fetch(url.toString(), {
+              headers: { "Authorization": `Bearer ${acledKey}` },
+            });
+            const json = await res.json() as {
+              data?: Array<{
+                data_id: string; event_date: string; event_type: string;
+                sub_event_type: string; actor1: string; country: string;
+                location: string; latitude: string; longitude: string;
+                notes: string; fatalities: string;
+              }>;
+            };
+
+            if (json.data && json.data.length > 0) {
+              const toInsert = json.data.map(e => ({
+                acledId: e.data_id,
+                eventDate: e.event_date,
+                eventType: e.event_type,
+                subEventType: e.sub_event_type || null,
+                actor1: e.actor1 || null,
+                country: e.country,
+                location: e.location,
+                lat: e.latitude,
+                lng: e.longitude,
+                notes: e.notes || "",
+                fatalities: parseInt(e.fatalities, 10) || 0,
+              }));
+              await upsertConflictEvents(toInsert);
+              await pruneOldConflictEvents();
+              console.log(`[ACLED] Cached ${toInsert.length} conflict events`);
+            }
+          } catch (err) {
+            console.error("[ACLED] Fetch failed:", err);
+          }
+        } else {
+          console.log("[ACLED] ACLED_API_KEY not set — returning cached data only");
+        }
+      }
+
+      const cached = await getCachedConflictEvents();
+      return cached.map(e => ({
+        id: String(e.acledId),
+        lat: parseFloat(e.lat),
+        lng: parseFloat(e.lng),
+        eventType: e.eventType,
+        subEventType: e.subEventType ?? undefined,
+        location: e.location,
+        country: e.country,
+        date: e.eventDate,
+        notes: e.notes ?? "",
+        fatalities: e.fatalities,
+        actor1: e.actor1 ?? undefined,
+      }));
+    }),
+
+    /** Admin: force re-fetch from ACLED API bypassing cache */
+    forceRefresh: adminProcedure.mutation(async () => {
+      const acledKey = process.env.ACLED_API_KEY;
+      if (!acledKey) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "ACLED_API_KEY not configured" });
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const dateFrom = thirtyDaysAgo.toISOString().slice(0, 10).replace(/-/g, "/");
+      const dateTo = new Date().toISOString().slice(0, 10).replace(/-/g, "/");
+      const url = new URL("https://acleddata.com/api/acled/read");
+      url.searchParams.set("event_date", dateFrom);
+      url.searchParams.set("event_date_where", "BETWEEN");
+      url.searchParams.set("event_date_to", dateTo);
+      url.searchParams.set("event_type", "Explosions/Remote violence|Battles|Violence against civilians");
+      url.searchParams.set("fields", "data_id|event_date|event_type|sub_event_type|actor1|country|location|latitude|longitude|notes|fatalities");
+      url.searchParams.set("limit", "500");
+      url.searchParams.set("_format", "json");
+      const res = await fetch(url.toString(), { headers: { "Authorization": `Bearer ${acledKey}` } });
+      const json = await res.json() as { data?: Array<{ data_id: string; event_date: string; event_type: string; sub_event_type: string; actor1: string; country: string; location: string; latitude: string; longitude: string; notes: string; fatalities: string }> };
+      if (!json.data) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "ACLED returned no data" });
+      const toInsert = json.data.map(e => ({
+        acledId: e.data_id, eventDate: e.event_date, eventType: e.event_type,
+        subEventType: e.sub_event_type || null, actor1: e.actor1 || null,
+        country: e.country, location: e.location, lat: e.latitude, lng: e.longitude,
+        notes: e.notes || "", fatalities: parseInt(e.fatalities, 10) || 0,
+      }));
+      await upsertConflictEvents(toInsert);
+      await pruneOldConflictEvents();
+      return { success: true, fetched: toInsert.length };
+    }),
   }),
 });
 

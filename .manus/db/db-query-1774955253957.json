@@ -1,0 +1,9 @@
+{
+  "query": "CREATE TABLE IF NOT EXISTS `conflict_events` (\n  `id` int AUTO_INCREMENT NOT NULL,\n  `acledId` varchar(64) NOT NULL,\n  `eventDate` varchar(20) NOT NULL,\n  `eventType` varchar(100) NOT NULL,\n  `subEventType` varchar(100),\n  `actor1` varchar(255),\n  `country` varchar(100) NOT NULL,\n  `location` varchar(255) NOT NULL,\n  `lat` text NOT NULL,\n  `lng` text NOT NULL,\n  `notes` text,\n  `fatalities` int NOT NULL DEFAULT 0,\n  `fetchedAt` timestamp NOT NULL DEFAULT (now()),\n  CONSTRAINT `conflict_events_id` PRIMARY KEY(`id`),\n  CONSTRAINT `conflict_events_acledId_unique` UNIQUE(`acledId`)\n);",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user mxZ4mTJbpWYFTtc.9b3662ef0d28 --database 4So6RKAP7khLxYhLzh9AdE --execute CREATE TABLE IF NOT EXISTS `conflict_events` (\n  `id` int AUTO_INCREMENT NOT NULL,\n  `acledId` varchar(64) NOT NULL,\n  `eventDate` varchar(20) NOT NULL,\n  `eventType` varchar(100) NOT NULL,\n  `subEventType` varchar(100),\n  `actor1` varchar(255),\n  `country` varchar(100) NOT NULL,\n  `location` varchar(255) NOT NULL,\n  `lat` text NOT NULL,\n  `lng` text NOT NULL,\n  `notes` text,\n  `fatalities` int NOT NULL DEFAULT 0,\n  `fetchedAt` timestamp NOT NULL DEFAULT (now()),\n  CONSTRAINT `conflict_events_id` PRIMARY KEY(`id`),\n  CONSTRAINT `conflict_events_acledId_unique` UNIQUE(`acledId`)\n);",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 1672
+}

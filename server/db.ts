@@ -6,7 +6,8 @@ import {
   marketStreams, InsertMarketStream,
   xAccounts, InsertXAccount,
   xFetchLog,
-  InsertUser, users
+  InsertUser, users,
+  conflictEvents, InsertConflictEvent,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
@@ -219,4 +220,41 @@ export async function pruneOldTweets() {
   if (!db) return;
   const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
   await db.delete(cachedTweets).where(lt(cachedTweets.fetchedAt, cutoff));
+}
+
+// ─── Conflict Event cache helpers ─────────────────────────────────────────────
+
+/** Returns all cached conflict events ordered by date desc */
+export async function getCachedConflictEvents() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(conflictEvents).orderBy(desc(conflictEvents.eventDate)).limit(500);
+}
+
+/** Upserts conflict events (insert or update on duplicate acledId) */
+export async function upsertConflictEvents(events: InsertConflictEvent[]) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  for (const evt of events) {
+    await db.insert(conflictEvents).values(evt).onDuplicateKeyUpdate({
+      set: { fatalities: evt.fatalities, notes: evt.notes, fetchedAt: new Date() },
+    });
+  }
+}
+
+/** Returns the timestamp of the most recently fetched event, or null */
+export async function getConflictLastFetch(): Promise<Date | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select({ fetchedAt: conflictEvents.fetchedAt })
+    .from(conflictEvents).orderBy(desc(conflictEvents.fetchedAt)).limit(1);
+  return result[0]?.fetchedAt ?? null;
+}
+
+/** Deletes conflict events older than 30 days */
+export async function pruneOldConflictEvents() {
+  const db = await getDb();
+  if (!db) return;
+  const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  await db.delete(conflictEvents).where(lt(conflictEvents.fetchedAt, cutoff));
 }

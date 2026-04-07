@@ -43,8 +43,8 @@ export default function ChannelCard({ channel, isSoloed, soloChannelId, onSolo, 
 
   return (
     <div className={cn(
-      "relative flex flex-col rounded-lg overflow-hidden border transition-all duration-300 h-full",
-      isOff ? "border-border/20 opacity-50" : "border-border/50",
+      "relative flex flex-col overflow-hidden transition-all duration-300 h-full",
+      isOff ? "opacity-50" : "",
       isSoloed && "ring-1 ring-primary/70",
       !isOff && "channel-card-active"
     )} style={{ background: "oklch(0.12 0.01 260)" }}>
