@@ -8,6 +8,7 @@ import {
   getCachedConflictEvents, upsertConflictEvents, getConflictLastFetch, pruneOldConflictEvents,
 } from "./db";
 import { COOKIE_NAME } from "@shared/const";
+import { callDataApi } from "./_core/dataApi";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
@@ -494,7 +495,87 @@ export const appRouter = router({
       await pruneOldConflictEvents();
       return { success: true, fetched: toInsert.length };
     }),
+   }),
+
+  // ─── Market Prices ────────────────────────────────────────────────────────
+  marketPrices: router({
+    // Returns live prices for Oil, Gold, S&P 500, BTC, EUR/USD
+    live: publicProcedure.query(async () => {
+      const symbols = [
+        { symbol: "CL=F",    label: "Oil",     unit: "USD/bbl" },
+        { symbol: "GC=F",    label: "Gold",    unit: "USD/oz" },
+        { symbol: "^GSPC",   label: "S&P 500", unit: "pts" },
+        { symbol: "BTC-USD", label: "BTC",     unit: "USD" },
+        { symbol: "EURUSD=X",label: "EUR/USD", unit: "" },
+      ];
+      const results = await Promise.allSettled(
+        symbols.map(async ({ symbol, label, unit }) => {
+          const data = await callDataApi("YahooFinance/get_stock_chart", {
+            query: { symbol, interval: "1m", range: "1d", includeAdjustedClose: false },
+          }) as { chart?: { result?: Array<{ meta?: { regularMarketPrice?: number; regularMarketChangePercent?: number; regularMarketChange?: number; currency?: string } }> } };
+          const meta = data?.chart?.result?.[0]?.meta;
+          return {
+            symbol,
+            label,
+            unit,
+            price: meta?.regularMarketPrice ?? null,
+            change: meta?.regularMarketChange ?? null,
+            changePercent: meta?.regularMarketChangePercent ?? null,
+            currency: meta?.currency ?? "USD",
+          };
+        })
+      );
+      return results.map((r, i) =>
+        r.status === "fulfilled"
+          ? r.value
+          : { symbol: symbols[i].symbol, label: symbols[i].label, unit: symbols[i].unit, price: null, change: null, changePercent: null, currency: "USD" }
+      );
+    }),
+  }),
+
+  // ─── News Feed (Google News RSS) ─────────────────────────────────────────
+  newsFeed: router({
+    // Returns latest headlines from Google News RSS for a given topic
+    headlines: publicProcedure
+      .input(z.object({ topic: z.string().default("world"), limit: z.number().int().min(1).max(50).default(20) }))
+      .query(async ({ input }) => {
+        const topicMap: Record<string, string> = {
+          world:      "https://news.google.com/rss/headlines/section/topic/WORLD",
+          business:   "https://news.google.com/rss/headlines/section/topic/BUSINESS",
+          technology: "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY",
+          science:    "https://news.google.com/rss/headlines/section/topic/SCIENCE",
+          health:     "https://news.google.com/rss/headlines/section/topic/HEALTH",
+          mideast:    "https://news.google.com/rss/search?q=middle+east+conflict&hl=en-US&gl=US&ceid=US:en",
+          ukraine:    "https://news.google.com/rss/search?q=ukraine+war&hl=en-US&gl=US&ceid=US:en",
+        };
+        const feedUrl = topicMap[input.topic] ?? topicMap.world;
+        const res = await fetch(feedUrl, { headers: { "User-Agent": "Mozilla/5.0" } });
+        if (!res.ok) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Failed to fetch news feed" });
+        const xml = await res.text();
+        // Parse RSS items from XML
+        const items: Array<{ title: string; link: string; pubDate: string; source: string }> = [];
+        const itemRegex = /<item[^>]*>([\s\S]*?)<\/item>/g;
+        let match;
+        while ((match = itemRegex.exec(xml)) !== null && items.length < input.limit) {
+          const block = match[1];
+          const title = (/<title[^>]*><!\[CDATA\[([\s\S]*?)\]\]><\/title>|<title[^>]*>([^<]*)<\/title>/).exec(block);
+          const link  = (/<link[^>]*>([^<]*)<\/link>|<link[^>]*\/>/).exec(block);
+          const pubDate = (/<pubDate>([^<]*)<\/pubDate>/).exec(block);
+          const source = (/<source[^>]*>([^<]*)<\/source>|<source[^>]*><!\[CDATA\[([\s\S]*?)\]\]><\/source>/).exec(block);
+          const rawTitle = title?.[1] ?? title?.[2] ?? "";
+          // Strip " - Source Name" suffix Google News appends
+          const cleanTitle = rawTitle.replace(/ - [^-]+$/, "").trim();
+          if (cleanTitle) {
+            items.push({
+              title: cleanTitle,
+              link: link?.[1]?.trim() ?? "",
+              pubDate: pubDate?.[1]?.trim() ?? "",
+              source: source?.[1] ?? source?.[2] ?? "",
+            });
+          }
+        }
+        return { topic: input.topic, items };
+      }),
   }),
 });
-
 export type AppRouter = typeof appRouter;

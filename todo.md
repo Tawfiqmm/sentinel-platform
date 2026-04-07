@@ -138,3 +138,9 @@
 
 ## Bug Fix — Infinite Re-render Loop (Apr 2026)
 - [x] Fix "Maximum update depth exceeded" caused by IntersectionObserver scroll-spy and unstable useEffect deps in Home.tsx
+
+## Professional Intelligence Redesign (Apr 2026)
+- [x] Add live market price strip (Oil, Gold, S&P 500, BTC, EUR/USD) to status bar via Yahoo Finance or similar API
+- [x] Add RSS/text news headline feeds via news API (NewsData.io or similar) alongside video channels
+- [x] Redesign to two-column fixed-viewport layout (no full-page scroll) — left: news+social, right: map+markets
+- [x] Add broadcast mode toggle — expands one selected video channel to fill left column

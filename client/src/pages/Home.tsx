@@ -1,151 +1,246 @@
 import { trpc } from "@/lib/trpc";
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import ChannelCard from "@/components/ChannelCard";
 import MarketCard from "@/components/MarketCard";
 import XTimelineCard from "@/components/XTimelineCard";
-import ConflictMap, { ConflictEvent, EVENT_COLORS, getEventColor } from "@/components/ConflictMap";
+import ConflictMap, { ConflictEvent, getEventColor } from "@/components/ConflictMap";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Link } from "wouter";
 import {
   Settings, Tv2, Loader2, VolumeX, TrendingUp,
-  Map as MapIcon, X as XIcon, ExternalLink, AlertTriangle,
-  Activity, Radio, Clock,
+  Map as MapIcon, ExternalLink, AlertTriangle,
+  Radio, Clock, Maximize2, Minimize2, RefreshCw,
+  Newspaper, ChevronDown, ChevronUp, ArrowUpRight,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import XLogo from "@/components/XLogo";
 import { cn } from "@/lib/utils";
 import {
   Sheet, SheetContent, SheetHeader, SheetTitle,
 } from "@/components/ui/sheet";
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-type TabId = "news" | "map" | "markets" | "social";
-
 // ─── Card shell — unified spec for all content cards ─────────────────────────
 export function CardShell({
-  children,
-  className,
-  style,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  style?: React.CSSProperties;
-}) {
+  children, className, style,
+}: { children: React.ReactNode; className?: string; style?: React.CSSProperties }) {
   return (
     <div
       className={cn("rounded-xl overflow-hidden border flex flex-col", className)}
-      style={{
-        borderColor: "oklch(0.22 0.015 260)",
-        background: "oklch(0.09 0.008 260)",
-        ...style,
-      }}
+      style={{ borderColor: "oklch(0.22 0.015 260)", background: "oklch(0.09 0.008 260)", ...style }}
     >
       {children}
     </div>
   );
 }
 
-// ─── Card header — unified 36px header for all cards ─────────────────────────
-export function CardHeader({
-  icon,
-  label,
-  badge,
-  actions,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  badge?: React.ReactNode;
-  actions?: React.ReactNode;
-}) {
+// ─── Panel header — unified 34px header for all panels ───────────────────────
+function PanelHeader({
+  icon, label, badge, actions,
+}: { icon: React.ReactNode; label: string; badge?: React.ReactNode; actions?: React.ReactNode }) {
   return (
     <div
       className="flex items-center gap-2 px-3 shrink-0"
-      style={{
-        height: "36px",
-        background: "oklch(0.11 0.01 260)",
-        borderBottom: "1px solid oklch(0.20 0.015 260)",
-      }}
+      style={{ height: "34px", background: "oklch(0.11 0.01 260)", borderBottom: "1px solid oklch(0.20 0.015 260)" }}
     >
-      <div className="w-4 h-4 flex items-center justify-center shrink-0">{icon}</div>
-      <span className="text-[11px] font-bold uppercase tracking-widest text-foreground truncate flex-1">{label}</span>
+      <div className="w-3.5 h-3.5 flex items-center justify-center shrink-0 text-muted-foreground">{icon}</div>
+      <span className="text-[10px] font-bold uppercase tracking-widest text-foreground truncate flex-1">{label}</span>
       {badge}
       {actions && <div className="flex items-center gap-1 ml-auto shrink-0">{actions}</div>}
     </div>
   );
 }
 
+// ─── Market Price Ticker ──────────────────────────────────────────────────────
+function MarketPriceTicker() {
+  const { data, isLoading, refetch } = trpc.marketPrices.live.useQuery(undefined, {
+    refetchInterval: 60 * 1000, // refresh every minute
+    staleTime: 30 * 1000,
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+        <Loader2 className="w-2.5 h-2.5 animate-spin" />
+        <span>Loading prices...</span>
+      </div>
+    );
+  }
+
+  if (!data || data.length === 0) return null;
+
+  return (
+    <div className="flex items-center gap-3 overflow-x-auto">
+      {data.map(item => {
+        const isUp = (item.changePercent ?? 0) >= 0;
+        const color = isUp ? "#34d399" : "#f87171";
+        const pct = item.changePercent != null ? `${isUp ? "+" : ""}${item.changePercent.toFixed(2)}%` : null;
+        const price = item.price != null
+          ? item.price >= 1000
+            ? item.price.toLocaleString("en-US", { maximumFractionDigits: 0 })
+            : item.price.toFixed(item.label === "EUR/USD" ? 4 : 2)
+          : "—";
+        return (
+          <div key={item.symbol} className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[10px] text-muted-foreground font-medium">{item.label}</span>
+            <span className="text-[10px] font-bold text-foreground">{price}</span>
+            {pct && (
+              <span className="text-[10px] font-medium" style={{ color }}>
+                {pct}
+              </span>
+            )}
+          </div>
+        );
+      })}
+      <button
+        onClick={() => refetch()}
+        className="p-0.5 rounded text-muted-foreground hover:text-foreground transition-colors shrink-0"
+        title="Refresh prices"
+      >
+        <RefreshCw className="w-2.5 h-2.5" />
+      </button>
+    </div>
+  );
+}
+
+// ─── News Headline Feed ───────────────────────────────────────────────────────
+const NEWS_TOPICS = [
+  { id: "world",    label: "World" },
+  { id: "mideast",  label: "Middle East" },
+  { id: "ukraine",  label: "Ukraine" },
+  { id: "business", label: "Business" },
+] as const;
+type NewsTopic = typeof NEWS_TOPICS[number]["id"];
+
+function NewsHeadlineFeed() {
+  const [topic, setTopic] = useState<NewsTopic>("world");
+  const { data, isLoading, refetch } = trpc.newsFeed.headlines.useQuery(
+    { topic, limit: 30 },
+    { refetchInterval: 5 * 60 * 1000, staleTime: 2 * 60 * 1000 }
+  );
+
+  const formatTime = (pubDate: string) => {
+    try {
+      const d = new Date(pubDate);
+      return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    } catch { return ""; }
+  };
+
+  return (
+    <div className="flex flex-col h-full">
+      <PanelHeader
+        icon={<Newspaper className="w-3.5 h-3.5" />}
+        label="Headlines"
+        actions={
+          <button onClick={() => refetch()} className="p-0.5 rounded text-muted-foreground hover:text-foreground transition-colors" title="Refresh">
+            <RefreshCw className="w-3 h-3" />
+          </button>
+        }
+      />
+
+      {/* Topic tabs */}
+      <div className="flex items-center gap-0 shrink-0 overflow-x-auto"
+        style={{ borderBottom: "1px solid oklch(0.18 0.012 260)", background: "oklch(0.095 0.009 260)" }}>
+        {NEWS_TOPICS.map(t => (
+          <button
+            key={t.id}
+            onClick={() => setTopic(t.id)}
+            className={cn(
+              "px-3 py-1.5 text-[10px] font-medium transition-colors shrink-0 border-b-2",
+              topic === t.id
+                ? "text-foreground border-primary"
+                : "text-muted-foreground border-transparent hover:text-foreground"
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Headlines list */}
+      <div className="flex-1 overflow-y-auto">
+        {isLoading ? (
+          <div className="flex items-center justify-center h-24 gap-2 text-muted-foreground">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            <span className="text-xs">Loading headlines...</span>
+          </div>
+        ) : !data?.items.length ? (
+          <div className="flex items-center justify-center h-24 text-muted-foreground text-xs">No headlines available</div>
+        ) : (
+          <div className="divide-y" style={{ borderColor: "oklch(0.15 0.012 260)" }}>
+            {data.items.map((item, i) => (
+              <a
+                key={i}
+                href={item.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-start gap-2 px-3 py-2 hover:bg-white/5 transition-colors group"
+              >
+                <div className="flex-1 min-w-0">
+                  <p className="text-[11px] font-medium text-foreground leading-snug group-hover:text-primary transition-colors line-clamp-2">
+                    {item.title}
+                  </p>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    {item.source && (
+                      <span className="text-[10px] text-muted-foreground truncate">{item.source}</span>
+                    )}
+                    {item.pubDate && (
+                      <span className="text-[10px] text-muted-foreground shrink-0">{formatTime(item.pubDate)}</span>
+                    )}
+                  </div>
+                </div>
+                <ArrowUpRight className="w-3 h-3 text-muted-foreground group-hover:text-primary shrink-0 mt-0.5 transition-colors" />
+              </a>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ─── Event Detail Sidebar ─────────────────────────────────────────────────────
-function EventDetailSidebar({
-  event,
-  open,
-  onClose,
-}: {
-  event: ConflictEvent | null;
-  open: boolean;
-  onClose: () => void;
+function EventDetailSidebar({ event, open, onClose }: {
+  event: ConflictEvent | null; open: boolean; onClose: () => void;
 }) {
   const color = event ? getEventColor(event.eventType) : null;
-
   return (
     <Sheet open={open} onOpenChange={v => { if (!v) onClose(); }}>
       <SheetContent
         side="right"
         className="w-[340px] sm:max-w-[340px] p-0 flex flex-col overflow-hidden"
-        style={{
-          background: "oklch(0.09 0.008 260)",
-          borderLeft: "1px solid oklch(0.22 0.015 260)",
-        }}
+        style={{ background: "oklch(0.09 0.008 260)", borderLeft: "1px solid oklch(0.22 0.015 260)" }}
       >
-        {/* Header */}
         <SheetHeader className="px-4 py-3 shrink-0"
           style={{ borderBottom: "1px solid oklch(0.20 0.015 260)", background: "oklch(0.11 0.01 260)" }}>
           <div className="flex items-center gap-2">
-            {color && (
-              <span className="w-3 h-3 rounded-full shrink-0" style={{ background: color.fill }} />
-            )}
-            <SheetTitle className="text-sm font-bold text-foreground">
-              {color?.label ?? "Event Detail"}
-            </SheetTitle>
+            {color && <span className="w-3 h-3 rounded-full shrink-0" style={{ background: color.fill }} />}
+            <SheetTitle className="text-sm font-bold text-foreground">{color?.label ?? "Event Detail"}</SheetTitle>
           </div>
         </SheetHeader>
-
-        {/* Body */}
         {event ? (
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            {/* Location */}
             <div>
               <p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-1">Location</p>
               <p className="text-sm font-semibold text-foreground">{event.location}</p>
               <p className="text-xs text-muted-foreground">{event.country}</p>
             </div>
-
-            {/* Date */}
             <div>
               <p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-1">Date</p>
               <p className="text-sm text-foreground">{event.date}</p>
             </div>
-
-            {/* Event type */}
             <div>
               <p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-1">Event Type</p>
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: color?.fill }} />
                 <p className="text-sm text-foreground">{event.eventType}</p>
               </div>
-              {event.subEventType && (
-                <p className="text-xs text-muted-foreground mt-0.5 pl-4">{event.subEventType}</p>
-              )}
+              {event.subEventType && <p className="text-xs text-muted-foreground mt-0.5 pl-4">{event.subEventType}</p>}
             </div>
-
-            {/* Actor */}
             {event.actor1 && (
               <div>
                 <p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-1">Actor</p>
                 <p className="text-sm text-foreground">{event.actor1}</p>
               </div>
             )}
-
-            {/* Fatalities */}
             {event.fatalities > 0 && (
               <div className="flex items-center gap-2 px-3 py-2 rounded-lg"
                 style={{ background: "oklch(0.65 0.18 15 / 0.1)", border: "1px solid oklch(0.65 0.18 15 / 0.25)" }}>
@@ -156,47 +251,60 @@ function EventDetailSidebar({
                 </div>
               </div>
             )}
-
-            {/* Notes */}
             {event.notes && (
               <div>
                 <p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-1">Notes</p>
                 <p className="text-xs text-muted-foreground leading-relaxed">{event.notes}</p>
               </div>
             )}
-
-            {/* Coordinates */}
             <div>
               <p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-1">Coordinates</p>
-              <p className="text-xs font-mono text-muted-foreground">
-                {event.lat.toFixed(4)}, {event.lng.toFixed(4)}
-              </p>
-              <a
-                href={`https://www.google.com/maps?q=${event.lat},${event.lng}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] mt-1"
-                style={{ color: "oklch(0.65 0.18 250)" }}
-              >
-                <ExternalLink className="w-3 h-3" />
-                Open in Google Maps
+              <p className="text-xs font-mono text-muted-foreground">{event.lat.toFixed(4)}, {event.lng.toFixed(4)}</p>
+              <a href={`https://www.google.com/maps?q=${event.lat},${event.lng}`} target="_blank" rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] mt-1" style={{ color: "oklch(0.65 0.18 250)" }}>
+                <ExternalLink className="w-3 h-3" />Open in Google Maps
               </a>
             </div>
-
-            {/* Source */}
             <div className="pt-2 border-t" style={{ borderColor: "oklch(0.20 0.015 260)" }}>
               <p className="text-[10px] text-muted-foreground">
-                Source: <span className="text-foreground">ACLED</span> · Event ID: <span className="font-mono">{event.id}</span>
+                Source: <span className="text-foreground">ACLED</span> · ID: <span className="font-mono">{event.id}</span>
               </p>
             </div>
           </div>
         ) : (
-          <div className="flex-1 flex items-center justify-center text-muted-foreground text-xs">
-            No event selected
-          </div>
+          <div className="flex-1 flex items-center justify-center text-muted-foreground text-xs">No event selected</div>
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+// ─── Channel Selector Strip (for broadcast mode) ──────────────────────────────
+function ChannelSelectorStrip({
+  channels, activeId, onSelect,
+}: { channels: { id: number; title: string; isActive: boolean }[]; activeId: number | null; onSelect: (id: number) => void }) {
+  return (
+    <div className="flex items-center gap-1 px-2 py-1 overflow-x-auto shrink-0"
+      style={{ background: "oklch(0.095 0.009 260)", borderTop: "1px solid oklch(0.18 0.012 260)" }}>
+      {channels.filter(c => c.isActive).map(c => (
+        <button
+          key={c.id}
+          onClick={() => onSelect(c.id)}
+          className={cn(
+            "px-2 py-0.5 rounded text-[10px] font-medium transition-colors shrink-0 truncate max-w-[120px]",
+            activeId === c.id
+              ? "text-foreground"
+              : "text-muted-foreground hover:text-foreground"
+          )}
+          style={{
+            background: activeId === c.id ? "oklch(0.65 0.18 250 / 0.2)" : "transparent",
+            border: `1px solid ${activeId === c.id ? "oklch(0.65 0.18 250 / 0.4)" : "oklch(0.20 0.015 260)"}`,
+          }}
+        >
+          {c.title}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -206,74 +314,41 @@ export default function Home() {
   const { data: marketStreams, isLoading: marketsLoading } = trpc.marketStreams.list.useQuery();
   const { data: xAccounts, isLoading: xLoading } = trpc.xAccounts.list.useQuery();
   const { data: tweets, isLoading: tweetsLoading } = trpc.tweets.list.useQuery(
-    undefined,
-    { refetchInterval: 5 * 60 * 1000 }
+    undefined, { refetchInterval: 5 * 60 * 1000 }
   );
   const { user } = useAuth();
 
+  // ── State ──────────────────────────────────────────────────────────────────
+  const [broadcastMode, setBroadcastMode] = useState(false);
+  const [broadcastChannelId, setBroadcastChannelId] = useState<number | null>(null);
   const [soloChannelId, setSoloChannelId] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useState<TabId>("news");
   const [selectedEvent, setSelectedEvent] = useState<ConflictEvent | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [conflictEventCount, setConflictEventCount] = useState(0);
   const [conflictLastUpdated, setConflictLastUpdated] = useState<Date | null>(null);
+  // Left panel: which sub-panel is shown
+  const [leftPanel, setLeftPanel] = useState<"news-video" | "news-text" | "social">("news-text");
+  // Right panel: map expanded or compact
+  const [mapExpanded, setMapExpanded] = useState(false);
 
-  // Section refs for scroll-to-tab
-  const newsRef = useRef<HTMLElement>(null);
-  const mapRef = useRef<HTMLElement>(null);
-  const marketsRef = useRef<HTMLElement>(null);
-  const socialRef = useRef<HTMLElement>(null);
-  // Guard: prevents scroll-spy from firing while we are programmatically scrolling
-  const scrollingProgrammatically = useRef(false);
+  const activeChannels = useMemo(() => channels ?? [], [channels]);
+  const activeMarkets = useMemo(() => marketStreams ?? [], [marketStreams]);
+  const activeXAccounts = useMemo(() => xAccounts ?? [], [xAccounts]);
+  const tvCharts = useMemo(() => activeMarkets.filter(m => m.type === "tradingview"), [activeMarkets]);
+  const ytStreams = useMemo(() => activeMarkets.filter(m => m.type === "youtube"), [activeMarkets]);
 
-  const activeChannels = channels ?? [];
-  const activeMarkets = marketStreams ?? [];
-  const activeXAccounts = xAccounts ?? [];
-  const tvCharts = activeMarkets.filter(m => m.type === "tradingview");
-  const ytStreams = activeMarkets.filter(m => m.type === "youtube");
-
-  // Scroll to section when tab changes (guard against triggering scroll-spy)
+  // Auto-select first active channel for broadcast mode
   useEffect(() => {
-    const refs: Record<TabId, React.RefObject<HTMLElement | null>> = {
-      news: newsRef,
-      map: mapRef,
-      markets: marketsRef,
-      social: socialRef,
-    };
-    const el = refs[activeTab]?.current;
-    if (!el) return;
-    scrollingProgrammatically.current = true;
-    el.scrollIntoView({ behavior: "smooth", block: "start" });
-    // Clear the guard after the smooth scroll animation completes (~600ms)
-    const timer = setTimeout(() => { scrollingProgrammatically.current = false; }, 700);
-    return () => clearTimeout(timer);
-  }, [activeTab]);
+    if (broadcastMode && broadcastChannelId === null) {
+      const first = activeChannels.find(c => c.isActive);
+      if (first) setBroadcastChannelId(first.id);
+    }
+  }, [broadcastMode, broadcastChannelId, activeChannels]);
 
-  // Track active tab on scroll (ignored during programmatic scrolls)
-  useEffect(() => {
-    const sections: { id: TabId; ref: React.RefObject<HTMLElement | null> }[] = [
-      { id: "news", ref: newsRef },
-      { id: "map", ref: mapRef },
-      { id: "markets", ref: marketsRef },
-      { id: "social", ref: socialRef },
-    ];
-    const observer = new IntersectionObserver(
-      entries => {
-        if (scrollingProgrammatically.current) return;
-        const visible = entries.filter(e => e.isIntersecting);
-        if (visible.length > 0) {
-          const top = visible.reduce((a, b) =>
-            a.boundingClientRect.top < b.boundingClientRect.top ? a : b
-          );
-          const found = sections.find(s => s.ref.current === top.target);
-          if (found) setActiveTab(found.id);
-        }
-      },
-      { threshold: 0.3 }
-    );
-    sections.forEach(s => { if (s.ref.current) observer.observe(s.ref.current); });
-    return () => observer.disconnect();
-  }, []);
+  const broadcastChannel = useMemo(
+    () => activeChannels.find(c => c.id === broadcastChannelId) ?? null,
+    [activeChannels, broadcastChannelId]
+  );
 
   const handleEventSelect = useCallback((event: ConflictEvent) => {
     setSelectedEvent(event);
@@ -288,121 +363,91 @@ export default function Home() {
     setConflictLastUpdated(date);
   }, []);
 
-  const tabs: { id: TabId; label: string; icon: React.ReactNode; count?: number }[] = [
-    {
-      id: "news",
-      label: "Live News",
-      icon: <Tv2 className="w-3.5 h-3.5" />,
-      count: activeChannels.filter(c => c.isActive).length,
-    },
-    {
-      id: "map",
-      label: "Conflict Map",
-      icon: <MapIcon className="w-3.5 h-3.5" />,
-      count: conflictEventCount || undefined,
-    },
-    {
-      id: "markets",
-      label: "Markets",
-      icon: <TrendingUp className="w-3.5 h-3.5" />,
-      count: activeMarkets.filter(m => m.isActive).length,
-    },
-    {
-      id: "social",
-      label: "Social",
-      icon: <XLogo className="w-3.5 h-3.5" />,
-      count: activeXAccounts.filter(a => a.isActive).length,
-    },
-  ];
+  // ── Viewport height calculation ────────────────────────────────────────────
+  // statusBar(28) + navBar(44) + marketStrip(32) = 104px chrome
+  const CHROME_H = 104;
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ background: "oklch(0.08 0.008 260)" }}>
+    <div className="flex flex-col" style={{ height: "100dvh", background: "oklch(0.08 0.008 260)", overflow: "hidden" }}>
 
-      {/* ── 1. Global Status Bar ─────────────────────────────────────────────── */}
+      {/* ── 1. Status Bar (28px) ─────────────────────────────────────────────── */}
       <div
-        className="flex items-center gap-4 px-4 shrink-0"
-        style={{
-          height: "28px",
-          background: "oklch(0.07 0.006 260)",
-          borderBottom: "1px solid oklch(0.15 0.012 260)",
-        }}
+        className="flex items-center gap-3 px-3 shrink-0"
+        style={{ height: "28px", background: "oklch(0.065 0.006 260)", borderBottom: "1px solid oklch(0.14 0.012 260)" }}
       >
         {/* Live indicator */}
-        <div className="flex items-center gap-1.5">
-          <Radio className="w-2.5 h-2.5" style={{ color: "#ff3b30" }} />
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Radio className="w-2.5 h-2.5 animate-pulse" style={{ color: "#ff3b30" }} />
           <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#ff3b30" }}>Live</span>
         </div>
+        <div className="w-px h-3 shrink-0" style={{ background: "oklch(0.20 0.015 260)" }} />
 
-        <div className="w-px h-3" style={{ background: "oklch(0.20 0.015 260)" }} />
-
-        {/* Channel count */}
-        <div className="flex items-center gap-1">
+        {/* System stats */}
+        <div className="flex items-center gap-1 shrink-0">
           <Tv2 className="w-2.5 h-2.5 text-muted-foreground" />
           <span className="text-[10px] text-muted-foreground">
-            <span className="text-foreground font-medium">{activeChannels.filter(c => c.isActive).length}</span> channels
+            <span className="text-foreground font-medium">{activeChannels.filter(c => c.isActive).length}</span> ch
           </span>
         </div>
-
-        {/* Conflict events */}
         {conflictEventCount > 0 && (
           <>
-            <div className="w-px h-3" style={{ background: "oklch(0.20 0.015 260)" }} />
-            <div className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full" style={{ background: "#ff3b30" }} />
+            <div className="w-px h-3 shrink-0" style={{ background: "oklch(0.20 0.015 260)" }} />
+            <div className="flex items-center gap-1 shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: "#ff3b30" }} />
               <span className="text-[10px] text-muted-foreground">
-                <span className="text-foreground font-medium">{conflictEventCount}</span> conflict events
+                <span className="text-foreground font-medium">{conflictEventCount}</span> events
               </span>
             </div>
           </>
         )}
-
-        {/* Market status */}
-        <div className="w-px h-3" style={{ background: "oklch(0.20 0.015 260)" }} />
-        <div className="flex items-center gap-1">
-          <Activity className="w-2.5 h-2.5 text-muted-foreground" />
-          <span className="text-[10px] text-muted-foreground">
-            <span className="text-foreground font-medium">{activeMarkets.filter(m => m.isActive).length}</span> markets
-          </span>
-        </div>
-
-        {/* Last refresh */}
         {conflictLastUpdated && (
           <>
-            <div className="w-px h-3" style={{ background: "oklch(0.20 0.015 260)" }} />
-            <div className="flex items-center gap-1">
+            <div className="w-px h-3 shrink-0" style={{ background: "oklch(0.20 0.015 260)" }} />
+            <div className="flex items-center gap-1 shrink-0">
               <Clock className="w-2.5 h-2.5 text-muted-foreground" />
               <span className="text-[10px] text-muted-foreground">
-                Map updated {conflictLastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                {conflictLastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
               </span>
             </div>
           </>
         )}
 
-        {/* Solo mode indicator */}
-        {soloChannelId !== null && (
-          <>
-            <div className="w-px h-3" style={{ background: "oklch(0.20 0.015 260)" }} />
-            <span className="text-[10px] text-primary font-medium">Solo mode active</span>
-          </>
-        )}
+        {/* Market price ticker — fills remaining space */}
+        <div className="w-px h-3 shrink-0" style={{ background: "oklch(0.20 0.015 260)" }} />
+        <div className="flex-1 overflow-hidden">
+          <MarketPriceTicker />
+        </div>
 
-        {/* Right side: admin + actions */}
-        <div className="ml-auto flex items-center gap-2">
+        {/* Right: admin + broadcast toggle */}
+        <div className="flex items-center gap-2 shrink-0 ml-auto">
           {soloChannelId !== null && (
-            <button
-              onClick={() => setSoloChannelId(null)}
+            <button onClick={() => setSoloChannelId(null)}
               className="flex items-center gap-1 text-[10px] px-2 py-0.5 rounded"
-              style={{ background: "oklch(0.65 0.18 250 / 0.15)", color: "oklch(0.75 0.18 250)", border: "1px solid oklch(0.65 0.18 250 / 0.3)" }}
-            >
+              style={{ background: "oklch(0.65 0.18 250 / 0.15)", color: "oklch(0.75 0.18 250)", border: "1px solid oklch(0.65 0.18 250 / 0.3)" }}>
               <VolumeX className="w-2.5 h-2.5" /> Clear Solo
             </button>
           )}
+          <button
+            onClick={() => setBroadcastMode(m => !m)}
+            className={cn(
+              "flex items-center gap-1 text-[10px] px-2 py-0.5 rounded transition-colors",
+              broadcastMode
+                ? "text-white"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+            style={{
+              background: broadcastMode ? "oklch(0.65 0.18 15 / 0.25)" : "transparent",
+              border: `1px solid ${broadcastMode ? "oklch(0.65 0.18 15 / 0.5)" : "oklch(0.22 0.015 260)"}`,
+            }}
+            title="Toggle broadcast mode — expands one video channel"
+          >
+            {broadcastMode ? <Minimize2 className="w-2.5 h-2.5" /> : <Maximize2 className="w-2.5 h-2.5" />}
+            {broadcastMode ? "Exit Broadcast" : "Broadcast"}
+          </button>
           {user?.role === "admin" && (
             <Link href="/admin">
-              <button
-                className="flex items-center gap-1 text-[10px] px-2 py-0.5 rounded text-muted-foreground hover:text-foreground transition-colors"
-                style={{ border: "1px solid oklch(0.22 0.015 260)" }}
-              >
+              <button className="flex items-center gap-1 text-[10px] px-2 py-0.5 rounded text-muted-foreground hover:text-foreground transition-colors"
+                style={{ border: "1px solid oklch(0.22 0.015 260)" }}>
                 <Settings className="w-2.5 h-2.5" /> Admin
               </button>
             </Link>
@@ -410,16 +455,14 @@ export default function Home() {
         </div>
       </div>
 
-      {/* ── 2. Top Navigation Bar ────────────────────────────────────────────── */}
+      {/* ── 2. Navigation Bar (44px) ─────────────────────────────────────────── */}
       <header
-        className="flex items-center gap-0 shrink-0 sticky top-0 z-30"
-        style={{ background: "oklch(0.10 0.01 260)", borderBottom: "1px solid oklch(0.20 0.015 260)" }}
+        className="flex items-center shrink-0"
+        style={{ height: "44px", background: "oklch(0.10 0.01 260)", borderBottom: "1px solid oklch(0.20 0.015 260)" }}
       >
         {/* Brand */}
-        <div className="flex items-center gap-2 px-4 py-2 border-r shrink-0"
-          style={{ borderColor: "oklch(0.20 0.015 260)" }}>
-          <div className="w-6 h-6 rounded-md flex items-center justify-center"
-            style={{ background: "oklch(0.65 0.18 250)" }}>
+        <div className="flex items-center gap-2 px-3 border-r shrink-0" style={{ height: "100%", borderColor: "oklch(0.20 0.015 260)" }}>
+          <div className="w-6 h-6 rounded-md flex items-center justify-center" style={{ background: "oklch(0.65 0.18 250)" }}>
             <Tv2 className="w-3.5 h-3.5 text-white" />
           </div>
           <div>
@@ -428,160 +471,271 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Tab navigation */}
-        <nav className="flex items-stretch flex-1 overflow-x-auto">
-          {tabs.map(tab => (
+        {/* Left panel tabs */}
+        <div className="flex items-stretch h-full border-r shrink-0" style={{ borderColor: "oklch(0.20 0.015 260)" }}>
+          {[
+            { id: "news-text" as const, label: "Headlines", icon: <Newspaper className="w-3 h-3" /> },
+            { id: "news-video" as const, label: "Live Video", icon: <Tv2 className="w-3 h-3" /> },
+            { id: "social" as const, label: "Social", icon: <XLogo className="w-3 h-3" /> },
+          ].map(tab => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => setLeftPanel(tab.id)}
               className={cn(
-                "flex items-center gap-2 px-4 py-2.5 text-xs font-medium transition-all shrink-0 border-b-2",
-                activeTab === tab.id
+                "flex items-center gap-1.5 px-3 text-xs font-medium transition-all border-b-2",
+                leftPanel === tab.id
                   ? "text-foreground border-primary"
-                  : "text-muted-foreground border-transparent hover:text-foreground hover:border-border"
+                  : "text-muted-foreground border-transparent hover:text-foreground"
               )}
-              style={{
-                background: activeTab === tab.id ? "oklch(0.65 0.18 250 / 0.08)" : "transparent",
-              }}
+              style={{ background: leftPanel === tab.id ? "oklch(0.65 0.18 250 / 0.08)" : "transparent" }}
             >
-              <span className={cn(activeTab === tab.id ? "text-primary" : "text-muted-foreground")}>
-                {tab.icon}
-              </span>
+              <span className={leftPanel === tab.id ? "text-primary" : "text-muted-foreground"}>{tab.icon}</span>
               {tab.label}
-              {tab.count !== undefined && tab.count > 0 && (
-                <span
-                  className="text-[10px] px-1.5 py-0.5 rounded-full font-medium"
-                  style={{
-                    background: activeTab === tab.id ? "oklch(0.65 0.18 250 / 0.2)" : "oklch(0.15 0.012 260)",
-                    color: activeTab === tab.id ? "oklch(0.75 0.18 250)" : "oklch(0.55 0.01 260)",
-                  }}
-                >
-                  {tab.count}
-                </span>
-              )}
             </button>
           ))}
-        </nav>
+        </div>
+
+        {/* Right panel tabs */}
+        <div className="flex items-stretch h-full ml-auto border-l shrink-0" style={{ borderColor: "oklch(0.20 0.015 260)" }}>
+          {[
+            { id: false, label: "Map + Markets", icon: <MapIcon className="w-3 h-3" /> },
+            { id: true,  label: "Map Expanded",  icon: <Maximize2 className="w-3 h-3" /> },
+          ].map(tab => (
+            <button
+              key={String(tab.id)}
+              onClick={() => setMapExpanded(tab.id)}
+              className={cn(
+                "flex items-center gap-1.5 px-3 text-xs font-medium transition-all border-b-2",
+                mapExpanded === tab.id
+                  ? "text-foreground border-primary"
+                  : "text-muted-foreground border-transparent hover:text-foreground"
+              )}
+              style={{ background: mapExpanded === tab.id ? "oklch(0.65 0.18 250 / 0.08)" : "transparent" }}
+            >
+              <span className={mapExpanded === tab.id ? "text-primary" : "text-muted-foreground"}>{tab.icon}</span>
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </header>
 
-      {/* ── Main scrollable content ─────────────────────────────────────────── */}
-      <main className="flex-1 overflow-y-auto">
+      {/* ── 3. Two-column fixed viewport ─────────────────────────────────────── */}
+      <div
+        className="flex flex-1 overflow-hidden"
+        style={{ height: `calc(100dvh - ${CHROME_H}px)` }}
+      >
 
-        {/* ══ SECTION 1: Live News ════════════════════════════════════════════ */}
-        <section ref={newsRef} className="border-b" style={{ borderColor: "oklch(0.18 0.012 260)" }}>
-          <div className="p-3">
-            {channelsLoading ? (
-              <div className="flex items-center justify-center h-32 gap-2 text-muted-foreground">
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span className="text-xs">Loading channels...</span>
-              </div>
-            ) : activeChannels.length === 0 ? (
-              <div className="flex items-center justify-center h-24 text-muted-foreground text-xs">
-                No channels configured.
-              </div>
-            ) : (
-              <div className="grid gap-2 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-                {activeChannels.map(channel => (
-                  <CardShell key={channel.id} style={{ aspectRatio: "16/10" }}>
+        {/* ── LEFT COLUMN (40%) ─────────────────────────────────────────────── */}
+        <div
+          className="flex flex-col border-r overflow-hidden"
+          style={{
+            width: broadcastMode ? "55%" : "40%",
+            borderColor: "oklch(0.20 0.015 260)",
+            transition: "width 0.3s ease",
+          }}
+        >
+          {/* BROADCAST MODE: single video player */}
+          {broadcastMode ? (
+            <div className="flex flex-col h-full">
+              <PanelHeader
+                icon={<Tv2 className="w-3.5 h-3.5" />}
+                label={broadcastChannel?.title ?? "Broadcast"}
+                badge={
+                  <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-widest"
+                    style={{ background: "oklch(0.65 0.18 15 / 0.2)", color: "#ff6b6b", border: "1px solid oklch(0.65 0.18 15 / 0.4)" }}>
+                    LIVE
+                  </span>
+                }
+              />
+              <div className="flex-1 overflow-hidden">
+                {broadcastChannel ? (
+                  <CardShell style={{ height: "100%", borderRadius: 0, border: "none" }}>
                     <ChannelCard
-                      channel={channel}
-                      isSoloed={soloChannelId === channel.id}
-                      soloChannelId={soloChannelId}
-                      onSolo={setSoloChannelId}
-                      onClearSolo={() => setSoloChannelId(null)}
+                      channel={broadcastChannel}
+                      isSoloed={false}
+                      soloChannelId={null}
+                      onSolo={() => {}}
+                      onClearSolo={() => {}}
                     />
                   </CardShell>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* ══ SECTION 2: Conflict Map (HERO — full width) ═════════════════════ */}
-        <section ref={mapRef} className="border-b" style={{ borderColor: "oklch(0.18 0.012 260)" }}>
-          <ConflictMap
-            style={{ height: "520px", width: "100%" }}
-            onEventSelect={handleEventSelect}
-            onEventCountChange={handleEventCountChange}
-            onLastUpdatedChange={handleLastUpdatedChange}
-          />
-        </section>
-
-        {/* ══ SECTION 3: Markets ══════════════════════════════════════════════ */}
-        <section ref={marketsRef} className="border-b" style={{ borderColor: "oklch(0.18 0.012 260)" }}>
-          <div className="p-3 space-y-3">
-            {marketsLoading ? (
-              <div className="flex items-center justify-center h-32 gap-2 text-muted-foreground">
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span className="text-xs">Loading markets...</span>
-              </div>
-            ) : (
-              <>
-                {tvCharts.length > 0 && (
-                  <div>
-                    <p className="text-[10px] text-muted-foreground uppercase tracking-widest mb-2 px-1">Live Charts</p>
-                    <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(2, 1fr)", gridAutoRows: "320px" }}>
-                      {tvCharts.map(stream => (
-                        <CardShell key={stream.id} style={{ height: "320px" }}>
-                          <MarketCard stream={stream} />
-                        </CardShell>
-                      ))}
-                    </div>
+                ) : (
+                  <div className="flex items-center justify-center h-full text-muted-foreground text-xs">
+                    No channel selected
                   </div>
                 )}
-                {ytStreams.length > 0 && (
-                  <div>
-                    <p className="text-[10px] text-muted-foreground uppercase tracking-widest mb-2 px-1">Financial Streams</p>
-                    <div className="grid gap-2"
-                      style={{ gridTemplateColumns: `repeat(${Math.min(ytStreams.length, 4)}, 1fr)`, height: "180px" }}>
-                      {ytStreams.slice(0, 4).map(stream => (
-                        <CardShell key={stream.id} style={{ height: "180px" }}>
-                          <MarketCard stream={stream} />
-                        </CardShell>
-                      ))}
-                    </div>
+              </div>
+              <ChannelSelectorStrip
+                channels={activeChannels}
+                activeId={broadcastChannelId}
+                onSelect={setBroadcastChannelId}
+              />
+            </div>
+          ) : leftPanel === "news-text" ? (
+            /* TEXT HEADLINES */
+            <div className="flex flex-col h-full" style={{ background: "oklch(0.09 0.008 260)" }}>
+              <NewsHeadlineFeed />
+            </div>
+          ) : leftPanel === "news-video" ? (
+            /* VIDEO GRID */
+            <div className="flex flex-col h-full">
+              <PanelHeader
+                icon={<Tv2 className="w-3.5 h-3.5" />}
+                label="Live Video"
+                badge={
+                  <span className="text-[10px] text-muted-foreground">
+                    {activeChannels.filter(c => c.isActive).length} channels
+                  </span>
+                }
+              />
+              <div className="flex-1 overflow-y-auto p-2">
+                {channelsLoading ? (
+                  <div className="flex items-center justify-center h-32 gap-2 text-muted-foreground">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span className="text-xs">Loading channels...</span>
+                  </div>
+                ) : activeChannels.length === 0 ? (
+                  <div className="flex items-center justify-center h-24 text-muted-foreground text-xs">No channels configured.</div>
+                ) : (
+                  <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(2, 1fr)", gridAutoRows: "160px" }}>
+                    {activeChannels.map(channel => (
+                      <CardShell key={channel.id} style={{ height: "160px" }}>
+                        <ChannelCard
+                          channel={channel}
+                          isSoloed={soloChannelId === channel.id}
+                          soloChannelId={soloChannelId}
+                          onSolo={setSoloChannelId}
+                          onClearSolo={() => setSoloChannelId(null)}
+                        />
+                      </CardShell>
+                    ))}
                   </div>
                 )}
-                {activeMarkets.length === 0 && (
-                  <div className="flex items-center justify-center h-24 text-muted-foreground text-xs">
-                    No market streams configured.
+              </div>
+            </div>
+          ) : (
+            /* SOCIAL / X FEEDS */
+            <div className="flex flex-col h-full">
+              <PanelHeader
+                icon={<XLogo className="w-3.5 h-3.5" />}
+                label="Social Signals"
+                badge={
+                  <span className="text-[10px] text-muted-foreground">
+                    {activeXAccounts.filter(a => a.isActive).length} feeds
+                  </span>
+                }
+              />
+              <div className="flex-1 overflow-y-auto p-2">
+                {xLoading ? (
+                  <div className="flex items-center justify-center h-32 gap-2 text-muted-foreground">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span className="text-xs">Loading feeds...</span>
+                  </div>
+                ) : activeXAccounts.length === 0 ? (
+                  <div className="flex items-center justify-center h-24 text-muted-foreground text-xs">No X accounts configured.</div>
+                ) : (
+                  <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gridAutoRows: "420px" }}>
+                    {activeXAccounts.map(account => (
+                      <CardShell key={account.id} style={{ height: "420px" }}>
+                        <XTimelineCard account={account} tweets={tweets ?? []} isLoading={tweetsLoading} />
+                      </CardShell>
+                    ))}
                   </div>
                 )}
-              </>
-            )}
-          </div>
-        </section>
+              </div>
+            </div>
+          )}
+        </div>
 
-        {/* ══ SECTION 4: Social Signals ═══════════════════════════════════════ */}
-        <section ref={socialRef}>
-          <div className="p-3">
-            {xLoading ? (
-              <div className="flex items-center justify-center h-32 gap-2 text-muted-foreground">
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span className="text-xs">Loading feeds...</span>
-              </div>
-            ) : activeXAccounts.length === 0 ? (
-              <div className="flex items-center justify-center h-24 text-muted-foreground text-xs">
-                No X accounts configured.
-              </div>
-            ) : (
-              <div className="grid gap-2"
-                style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gridAutoRows: "460px" }}>
-                {activeXAccounts.map(account => (
-                  <CardShell key={account.id} style={{ height: "460px" }}>
-                    <XTimelineCard
-                      account={account}
-                      tweets={tweets ?? []}
-                      isLoading={tweetsLoading}
-                    />
-                  </CardShell>
-                ))}
-              </div>
-            )}
+        {/* ── RIGHT COLUMN (60%) ────────────────────────────────────────────── */}
+        <div
+          className="flex flex-col overflow-hidden"
+          style={{ flex: 1, transition: "all 0.3s ease" }}
+        >
+          {/* Conflict Map */}
+          <div
+            className="shrink-0 border-b overflow-hidden"
+            style={{
+              height: mapExpanded ? "100%" : "55%",
+              borderColor: "oklch(0.20 0.015 260)",
+              transition: "height 0.3s ease",
+            }}
+          >
+            <PanelHeader
+              icon={<MapIcon className="w-3.5 h-3.5" />}
+              label="Conflict Map"
+              badge={
+                conflictEventCount > 0 ? (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-full"
+                    style={{ background: "oklch(0.65 0.18 15 / 0.15)", color: "oklch(0.75 0.18 15)", border: "1px solid oklch(0.65 0.18 15 / 0.3)" }}>
+                    {conflictEventCount} events
+                  </span>
+                ) : undefined
+              }
+              actions={
+                <button
+                  onClick={() => setMapExpanded(e => !e)}
+                  className="p-0.5 rounded text-muted-foreground hover:text-foreground transition-colors"
+                  title={mapExpanded ? "Compact map" : "Expand map"}
+                >
+                  {mapExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+                </button>
+              }
+            />
+            <ConflictMap
+              style={{ height: "calc(100% - 34px)", width: "100%" }}
+              onEventSelect={handleEventSelect}
+              onEventCountChange={handleEventCountChange}
+              onLastUpdatedChange={handleLastUpdatedChange}
+            />
           </div>
-        </section>
 
-      </main>
+          {/* Markets (hidden when map is expanded) */}
+          {!mapExpanded && (
+            <div className="flex-1 overflow-y-auto">
+              <PanelHeader
+                icon={<TrendingUp className="w-3.5 h-3.5" />}
+                label="Markets"
+                badge={
+                  <span className="text-[10px] text-muted-foreground">
+                    {activeMarkets.filter(m => m.isActive).length} streams
+                  </span>
+                }
+              />
+              <div className="p-2 space-y-2 overflow-y-auto" style={{ height: "calc(100% - 34px)" }}>
+                {marketsLoading ? (
+                  <div className="flex items-center justify-center h-24 gap-2 text-muted-foreground">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span className="text-xs">Loading markets...</span>
+                  </div>
+                ) : activeMarkets.length === 0 ? (
+                  <div className="flex items-center justify-center h-24 text-muted-foreground text-xs">No market streams configured.</div>
+                ) : (
+                  <>
+                    {tvCharts.length > 0 && (
+                      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(tvCharts.length, 2)}, 1fr)`, gridAutoRows: "200px" }}>
+                        {tvCharts.map(stream => (
+                          <CardShell key={stream.id} style={{ height: "200px" }}>
+                            <MarketCard stream={stream} />
+                          </CardShell>
+                        ))}
+                      </div>
+                    )}
+                    {ytStreams.length > 0 && (
+                      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(ytStreams.length, 3)}, 1fr)`, gridAutoRows: "140px" }}>
+                        {ytStreams.slice(0, 3).map(stream => (
+                          <CardShell key={stream.id} style={{ height: "140px" }}>
+                            <MarketCard stream={stream} />
+                          </CardShell>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
 
       {/* ── Event Detail Sidebar ─────────────────────────────────────────────── */}
       <EventDetailSidebar
