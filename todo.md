@@ -144,3 +144,8 @@
 - [x] Add RSS/text news headline feeds via news API (NewsData.io or similar) alongside video channels
 - [x] Redesign to two-column fixed-viewport layout (no full-page scroll) — left: news+social, right: map+markets
 - [x] Add broadcast mode toggle — expands one selected video channel to fill left column
+
+## Markets Section Professional Redesign (Apr 2026)
+- [x] Primary + secondary chart layout: 1 large user-selectable primary chart (380px) + up to 4 secondary charts (200px) in 2x2 grid
+- [x] Move YouTube financial streams (Bloomberg, CNBC) out of Markets into Live Video tab
+- [x] Enhance price ticker: add absolute change (points/dollars) and market open/closed indicator

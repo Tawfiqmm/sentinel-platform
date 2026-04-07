@@ -50,9 +50,27 @@ function PanelHeader({
 }
 
 // ─── Market Price Ticker ──────────────────────────────────────────────────────
+// Market open/closed: NYSE 9:30am-4pm ET (Mon-Fri), NYMEX 6pm-5pm ET (Sun-Fri)
+// We use a simple heuristic based on UTC time
+function isMarketOpen(symbol: string): boolean {
+  const now = new Date();
+  const day = now.getUTCDay(); // 0=Sun, 6=Sat
+  const hourUTC = now.getUTCHours();
+  const minUTC = now.getUTCMinutes();
+  const timeUTC = hourUTC * 60 + minUTC;
+  if (symbol === "EURUSD=X") {
+    // Forex: 24/5, closed Sat + Sun
+    return day >= 1 && day <= 5;
+  }
+  if (symbol === "BTC-USD") return true; // Crypto: 24/7
+  // US equities & futures: NYSE 13:30-20:00 UTC (9:30am-4pm ET)
+  if (day === 0 || day === 6) return false;
+  return timeUTC >= 13 * 60 + 30 && timeUTC < 20 * 60;
+}
+
 function MarketPriceTicker() {
   const { data, isLoading, refetch } = trpc.marketPrices.live.useQuery(undefined, {
-    refetchInterval: 60 * 1000, // refresh every minute
+    refetchInterval: 60 * 1000,
     staleTime: 30 * 1000,
   });
 
@@ -71,20 +89,32 @@ function MarketPriceTicker() {
     <div className="flex items-center gap-3 overflow-x-auto">
       {data.map(item => {
         const isUp = (item.changePercent ?? 0) >= 0;
-        const color = isUp ? "#34d399" : "#f87171";
+        const dirColor = isUp ? "#34d399" : "#f87171";
         const pct = item.changePercent != null ? `${isUp ? "+" : ""}${item.changePercent.toFixed(2)}%` : null;
+        const absChange = item.change != null
+          ? `${isUp ? "+" : ""}${item.label === "EUR/USD" ? item.change.toFixed(4) : item.change >= 100 ? item.change.toFixed(0) : item.change.toFixed(2)}`
+          : null;
         const price = item.price != null
-          ? item.price >= 1000
+          ? item.price >= 10000
             ? item.price.toLocaleString("en-US", { maximumFractionDigits: 0 })
+            : item.price >= 1000
+            ? item.price.toLocaleString("en-US", { maximumFractionDigits: 1 })
             : item.price.toFixed(item.label === "EUR/USD" ? 4 : 2)
           : "—";
+        const open = isMarketOpen(item.symbol);
         return (
-          <div key={item.symbol} className="flex items-center gap-1.5 shrink-0">
+          <div key={item.symbol} className="flex items-center gap-1 shrink-0">
+            {/* Open/closed dot */}
+            <span
+              className="w-1.5 h-1.5 rounded-full shrink-0"
+              style={{ background: open ? "#34d399" : "oklch(0.40 0.01 260)", boxShadow: open ? "0 0 4px #34d399" : "none" }}
+              title={open ? "Market open" : "Market closed"}
+            />
             <span className="text-[10px] text-muted-foreground font-medium">{item.label}</span>
             <span className="text-[10px] font-bold text-foreground">{price}</span>
-            {pct && (
-              <span className="text-[10px] font-medium" style={{ color }}>
-                {pct}
+            {absChange && pct && (
+              <span className="text-[10px] font-medium" style={{ color: dirColor }}>
+                {absChange} ({pct})
               </span>
             )}
           </div>
@@ -322,6 +352,7 @@ export default function Home() {
   const [broadcastMode, setBroadcastMode] = useState(false);
   const [broadcastChannelId, setBroadcastChannelId] = useState<number | null>(null);
   const [soloChannelId, setSoloChannelId] = useState<number | null>(null);
+  const [primaryChartId, setPrimaryChartId] = useState<number | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<ConflictEvent | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [conflictEventCount, setConflictEventCount] = useState(0);
@@ -336,6 +367,15 @@ export default function Home() {
   const activeXAccounts = useMemo(() => xAccounts ?? [], [xAccounts]);
   const tvCharts = useMemo(() => activeMarkets.filter(m => m.type === "tradingview"), [activeMarkets]);
   const ytStreams = useMemo(() => activeMarkets.filter(m => m.type === "youtube"), [activeMarkets]);
+
+  // Auto-select first TradingView chart as primary when data loads
+  useEffect(() => {
+    if (primaryChartId === null && tvCharts.length > 0) {
+      // Default primary: Oil (CL=F) if present, else first chart
+      const oil = tvCharts.find(c => c.symbol?.includes("CL") || c.title?.toLowerCase().includes("oil"));
+      setPrimaryChartId((oil ?? tvCharts[0]).id);
+    }
+  }, [tvCharts, primaryChartId]);
 
   // Auto-select first active channel for broadcast mode
   useEffect(() => {
@@ -587,28 +627,51 @@ export default function Home() {
                   </span>
                 }
               />
-              <div className="flex-1 overflow-y-auto p-2">
-                {channelsLoading ? (
+              <div className="flex-1 overflow-y-auto p-2 space-y-3">
+                {channelsLoading || marketsLoading ? (
                   <div className="flex items-center justify-center h-32 gap-2 text-muted-foreground">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     <span className="text-xs">Loading channels...</span>
                   </div>
-                ) : activeChannels.length === 0 ? (
+                ) : activeChannels.length === 0 && ytStreams.length === 0 ? (
                   <div className="flex items-center justify-center h-24 text-muted-foreground text-xs">No channels configured.</div>
                 ) : (
-                  <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(2, 1fr)", gridAutoRows: "160px" }}>
-                    {activeChannels.map(channel => (
-                      <CardShell key={channel.id} style={{ height: "160px" }}>
-                        <ChannelCard
-                          channel={channel}
-                          isSoloed={soloChannelId === channel.id}
-                          soloChannelId={soloChannelId}
-                          onSolo={setSoloChannelId}
-                          onClearSolo={() => setSoloChannelId(null)}
-                        />
-                      </CardShell>
-                    ))}
-                  </div>
+                  <>
+                    {/* News channels */}
+                    {activeChannels.length > 0 && (
+                      <div>
+                        {ytStreams.length > 0 && (
+                          <p className="text-[9px] uppercase tracking-widest text-muted-foreground mb-1.5 px-0.5">News Channels</p>
+                        )}
+                        <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(2, 1fr)", gridAutoRows: "160px" }}>
+                          {activeChannels.map(channel => (
+                            <CardShell key={channel.id} style={{ height: "160px" }}>
+                              <ChannelCard
+                                channel={channel}
+                                isSoloed={soloChannelId === channel.id}
+                                soloChannelId={soloChannelId}
+                                onSolo={setSoloChannelId}
+                                onClearSolo={() => setSoloChannelId(null)}
+                              />
+                            </CardShell>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {/* Financial streams (Bloomberg, CNBC) — moved from Markets */}
+                    {ytStreams.length > 0 && (
+                      <div>
+                        <p className="text-[9px] uppercase tracking-widest text-muted-foreground mb-1.5 px-0.5">Financial Streams</p>
+                        <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(ytStreams.length, 2)}, 1fr)`, gridAutoRows: "200px" }}>
+                          {ytStreams.map(stream => (
+                            <CardShell key={stream.id} style={{ height: "200px" }}>
+                              <MarketCard stream={stream} />
+                            </CardShell>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             </div>
@@ -691,46 +754,89 @@ export default function Home() {
 
           {/* Markets (hidden when map is expanded) */}
           {!mapExpanded && (
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 overflow-hidden flex flex-col">
               <PanelHeader
                 icon={<TrendingUp className="w-3.5 h-3.5" />}
                 label="Markets"
                 badge={
-                  <span className="text-[10px] text-muted-foreground">
-                    {activeMarkets.filter(m => m.isActive).length} streams
-                  </span>
+                  tvCharts.length > 0 ? (
+                    <span className="text-[10px] text-muted-foreground">{tvCharts.length} charts</span>
+                  ) : undefined
                 }
               />
-              <div className="p-2 space-y-2 overflow-y-auto" style={{ height: "calc(100% - 34px)" }}>
+              <div className="flex-1 overflow-y-auto p-2 space-y-2">
                 {marketsLoading ? (
                   <div className="flex items-center justify-center h-24 gap-2 text-muted-foreground">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     <span className="text-xs">Loading markets...</span>
                   </div>
-                ) : activeMarkets.length === 0 ? (
-                  <div className="flex items-center justify-center h-24 text-muted-foreground text-xs">No market streams configured.</div>
-                ) : (
-                  <>
-                    {tvCharts.length > 0 && (
-                      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(tvCharts.length, 2)}, 1fr)`, gridAutoRows: "200px" }}>
-                        {tvCharts.map(stream => (
-                          <CardShell key={stream.id} style={{ height: "200px" }}>
-                            <MarketCard stream={stream} />
-                          </CardShell>
-                        ))}
+                ) : tvCharts.length === 0 ? (
+                  <div className="flex items-center justify-center h-24 text-muted-foreground text-xs">No charts configured. Add TradingView charts in Admin.</div>
+                ) : (() => {
+                  const primary = tvCharts.find(c => c.id === primaryChartId) ?? tvCharts[0];
+                  const secondaries = tvCharts.filter(c => c.id !== primary.id).slice(0, 4);
+                  return (
+                    <>
+                      {/* Primary chart — large, user-selectable */}
+                      <div>
+                        <div className="flex items-center gap-1 mb-1.5 px-0.5">
+                          <span className="text-[9px] uppercase tracking-widest text-muted-foreground">Primary</span>
+                          <span className="text-[9px] text-primary font-medium ml-1">{primary.title}</span>
+                          {tvCharts.length > 1 && (
+                            <div className="flex items-center gap-1 ml-auto">
+                              {tvCharts.map(c => (
+                                <button
+                                  key={c.id}
+                                  onClick={() => setPrimaryChartId(c.id)}
+                                  className={cn(
+                                    "text-[9px] px-1.5 py-0.5 rounded transition-colors",
+                                    c.id === primary.id
+                                      ? "text-foreground"
+                                      : "text-muted-foreground hover:text-foreground"
+                                  )}
+                                  style={{
+                                    background: c.id === primary.id ? "oklch(0.65 0.18 250 / 0.2)" : "oklch(0.13 0.01 260)",
+                                    border: `1px solid ${c.id === primary.id ? "oklch(0.65 0.18 250 / 0.4)" : "oklch(0.20 0.015 260)"}`,
+                                  }}
+                                  title={`Set ${c.title} as primary chart`}
+                                >
+                                  {c.title}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        <CardShell style={{ height: "380px" }}>
+                          <MarketCard stream={primary} />
+                        </CardShell>
                       </div>
-                    )}
-                    {ytStreams.length > 0 && (
-                      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(ytStreams.length, 3)}, 1fr)`, gridAutoRows: "140px" }}>
-                        {ytStreams.slice(0, 3).map(stream => (
-                          <CardShell key={stream.id} style={{ height: "140px" }}>
-                            <MarketCard stream={stream} />
-                          </CardShell>
-                        ))}
-                      </div>
-                    )}
-                  </>
-                )}
+
+                      {/* Secondary charts — 2-column grid at 200px */}
+                      {secondaries.length > 0 && (
+                        <div>
+                          <p className="text-[9px] uppercase tracking-widest text-muted-foreground mb-1.5 px-0.5">Secondary</p>
+                          <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(2, 1fr)", gridAutoRows: "200px" }}>
+                            {secondaries.map(stream => (
+                              <CardShell
+                                key={stream.id}
+                                style={{ height: "200px", cursor: "pointer" }}
+                                className="hover:border-primary/40 transition-colors"
+                              >
+                                <div
+                                  className="flex flex-col h-full"
+                                  onClick={() => setPrimaryChartId(stream.id)}
+                                  title={`Click to make ${stream.title} the primary chart`}
+                                >
+                                  <MarketCard stream={stream} />
+                                </div>
+                              </CardShell>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             </div>
           )}
