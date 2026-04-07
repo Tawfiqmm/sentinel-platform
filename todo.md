@@ -160,3 +160,9 @@
 - [x] Reduce X feed card height from 420px to 280px for denser signal scanning
 - [x] Clean up status bar: remove LIVE badge and last-updated timestamp, keep only market ticker + UTC clock
 - [x] Add Oil/Gold sparkline (1-day intraday) to conflict event detail sidebar
+
+## Markets Redesign — Option B (Apr 2026)
+- [x] Replace primary/secondary chart layout with single full-height TradingView chart
+- [x] Add prominent instrument selector strip with live price, change %, and mini sparkline per instrument
+- [x] Selected instrument highlighted; clicking switches the main chart instantly
+- [x] Test and checkpoint

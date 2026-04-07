@@ -404,6 +404,10 @@ function ChannelSelectorStrip({
 export default function Home() {
   const { data: channels, isLoading: channelsLoading } = trpc.channels.list.useQuery();
   const { data: marketStreams, isLoading: marketsLoading } = trpc.marketStreams.list.useQuery();
+  // Live prices and sparklines for the instrument selector strip
+  const { data: livePrices } = trpc.marketPrices.live.useQuery(undefined, { refetchInterval: 60 * 1000, staleTime: 30 * 1000 });
+  const allSymbols = useMemo(() => ['CL=F', 'GC=F', '^GSPC', 'BTC-USD', 'EURUSD=X'], []);
+  const { data: stripSparklines } = trpc.marketPrices.sparkline.useQuery({ symbols: allSymbols }, { staleTime: 5 * 60 * 1000, refetchInterval: 5 * 60 * 1000 });
   const { data: xAccounts, isLoading: xLoading } = trpc.xAccounts.list.useQuery();
   const { data: tweets, isLoading: tweetsLoading } = trpc.tweets.list.useQuery(
     undefined, { refetchInterval: 5 * 60 * 1000 }
@@ -784,98 +788,108 @@ export default function Home() {
             />
           </div>
 
-          {/* Markets (hidden when map is expanded) */}
+          {/* Markets — Option B: instrument strip + full-height single chart */}
           {!mapExpanded && (
-            <div className="flex-1 overflow-hidden flex flex-col">
+            <div className="flex-1 overflow-hidden flex flex-col" style={{ minHeight: 0 }}>
               <PanelHeader
                 icon={<TrendingUp className="w-3.5 h-3.5" />}
                 label="Markets"
-                badge={
-                  tvCharts.length > 0 ? (
-                    <span className="text-[10px] text-muted-foreground">{tvCharts.length} charts</span>
-                  ) : undefined
-                }
               />
-              <div className="flex-1 overflow-y-auto p-2 space-y-2">
-                {marketsLoading ? (
-                  <div className="flex items-center justify-center h-24 gap-2 text-muted-foreground">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span className="text-xs">Loading markets...</span>
-                  </div>
-                ) : tvCharts.length === 0 ? (
-                  <div className="flex items-center justify-center h-24 text-muted-foreground text-xs">No charts configured. Add TradingView charts in Admin.</div>
-                ) : (() => {
-                  const primary = tvCharts.find(c => c.id === primaryChartId) ?? tvCharts[0];
-                  const secondaries = tvCharts.filter(c => c.id !== primary.id).slice(0, 4);
-                  return (
-                    <>
-                      {/* Primary chart — large, user-selectable */}
-                      <div>
-                        <div className="flex items-center gap-1 mb-1.5 px-0.5">
-                          <span className="text-[9px] uppercase tracking-widest text-muted-foreground">Primary</span>
-                          <span className="text-[9px] text-primary font-medium ml-1">{primary.title}</span>
-                          {tvCharts.length > 1 && (
-                            <div className="flex items-center gap-1 ml-auto">
-                              {tvCharts.map(c => (
-                                <button
-                                  key={c.id}
-                                  onClick={() => setPrimaryChartId(c.id)}
-                                  className={cn(
-                                    "text-[9px] px-1.5 py-0.5 rounded transition-colors",
-                                    c.id === primary.id
-                                      ? "text-foreground"
-                                      : "text-muted-foreground hover:text-foreground"
-                                  )}
-                                  style={{
-                                    background: c.id === primary.id ? "oklch(0.65 0.18 250 / 0.2)" : "oklch(0.13 0.01 260)",
-                                    border: `1px solid ${c.id === primary.id ? "oklch(0.65 0.18 250 / 0.4)" : "oklch(0.20 0.015 260)"}`,
-                                  }}
-                                  title={`Set ${c.title} as primary chart`}
+              {marketsLoading ? (
+                <div className="flex items-center justify-center h-24 gap-2 text-muted-foreground">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span className="text-xs">Loading markets...</span>
+                </div>
+              ) : tvCharts.length === 0 ? (
+                <div className="flex items-center justify-center h-24 text-muted-foreground text-xs">No charts configured.</div>
+              ) : (() => {
+                const primary = tvCharts.find(c => c.id === primaryChartId) ?? tvCharts[0];
+                const priceMap = new Map((livePrices ?? []).map(p => [p.symbol, p]));
+                return (
+                  <>
+                    {/* ── Instrument Selector Strip ───────────────────────── */}
+                    <div
+                      className="shrink-0 overflow-x-auto"
+                      style={{ borderBottom: "1px solid oklch(0.18 0.012 260)", background: "oklch(0.095 0.009 260)" }}
+                    >
+                      <div className="flex items-stretch" style={{ minWidth: "max-content" }}>
+                        {tvCharts.map(chart => {
+                          const isSelected = chart.id === primary.id;
+                          const priceEntry = priceMap.get(chart.symbol ?? '') ?? null;
+                          const isUp = (priceEntry?.changePercent ?? 0) >= 0;
+                          const dirColor = isUp ? "#34d399" : "#f87171";
+                          const pct = priceEntry?.changePercent != null
+                            ? `${isUp ? "+" : ""}${priceEntry.changePercent.toFixed(2)}%`
+                            : null;
+                          const price = priceEntry?.price != null
+                            ? priceEntry.price >= 10000
+                              ? priceEntry.price.toLocaleString("en-US", { maximumFractionDigits: 0 })
+                              : priceEntry.price >= 1000
+                              ? priceEntry.price.toLocaleString("en-US", { maximumFractionDigits: 1 })
+                              : priceEntry.price.toFixed(chart.symbol === 'EURUSD=X' ? 4 : 2)
+                            : null;
+                          const sparkEntry = (stripSparklines ?? []).find(s => s.symbol === chart.symbol);
+                          const sparkPoints = sparkEntry?.points ?? [];
+                          return (
+                            <button
+                              key={chart.id}
+                              onClick={() => setPrimaryChartId(chart.id)}
+                              className="flex flex-col items-start px-3 py-2 transition-colors shrink-0"
+                              style={{
+                                background: isSelected ? "oklch(0.13 0.012 260)" : "transparent",
+                                borderRight: "1px solid oklch(0.18 0.012 260)",
+                                borderBottom: isSelected ? "2px solid oklch(0.65 0.18 250)" : "2px solid transparent",
+                                minWidth: "100px",
+                              }}
+                            >
+                              <div className="flex items-center gap-1.5 w-full">
+                                <span
+                                  className="text-[11px] font-bold truncate"
+                                  style={{ color: isSelected ? "oklch(0.85 0.05 260)" : "oklch(0.55 0.03 260)" }}
                                 >
-                                  {c.title}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                        <CardShell key={`primary-${primary.id}`} style={{ height: "380px" }}>
-                          <MarketCard stream={primary} />
-                        </CardShell>
-                      </div>
-
-                      {/* Secondary charts — 2-column grid at 200px */}
-                      {secondaries.length > 0 && (
-                        <div>
-                          <p className="text-[9px] uppercase tracking-widest text-muted-foreground mb-1.5 px-0.5">Secondary</p>
-                          <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(2, 1fr)", gridAutoRows: "200px" }}>
-                            {secondaries.map(stream => (
-                              <CardShell
-                                key={`secondary-${stream.id}`}
-                                style={{ height: "200px", cursor: "pointer" }}
-                                className="hover:border-primary/40 transition-colors"
-                              >
-                                <div
-                                  className="flex flex-col h-full"
-                                  onClick={() => setPrimaryChartId(stream.id)}
-                                  title={`Click to make ${stream.title} the primary chart`}
-                                >
-                                  <MarketCard stream={stream} />
+                                  {chart.title}
+                                </span>
+                                {priceEntry && (
+                                  <span
+                                    className="w-1.5 h-1.5 rounded-full shrink-0 ml-auto"
+                                    style={{
+                                      background: isMarketOpen(chart.symbol ?? '') ? "#34d399" : "oklch(0.35 0.01 260)",
+                                      boxShadow: isMarketOpen(chart.symbol ?? '') ? "0 0 4px #34d399" : "none",
+                                    }}
+                                    title={isMarketOpen(chart.symbol ?? '') ? "Market open" : "Market closed"}
+                                  />
+                                )}
+                              </div>
+                              {price && (
+                                <span className="text-[13px] font-bold text-foreground leading-tight mt-0.5">{price}</span>
+                              )}
+                              {pct && (
+                                <span className="text-[10px] font-medium leading-tight" style={{ color: dirColor }}>{pct}</span>
+                              )}
+                              {sparkPoints.length > 1 && (
+                                <div className="w-full mt-1" style={{ height: "24px" }}>
+                                  <PriceSparkline points={sparkPoints} color={dirColor} />
                                 </div>
-                              </CardShell>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </>
-                  );
-                })()}
-              </div>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    {/* ── Full-height chart ─────────────────────────────────── */}
+                    <div className="flex-1 overflow-hidden" style={{ minHeight: 0 }}>
+                      <CardShell key={`chart-${primary.id}`} style={{ height: "100%", borderRadius: 0, border: "none" }}>
+                        <MarketCard stream={primary} />
+                      </CardShell>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           )}
         </div>
       </div>
-
-      {/* ── Event Detail Sidebar ─────────────────────────────────────────────── */}
+      {/* ── Event Detail Sidebarr ─────────────────────────────────────────────── */}
       <EventDetailSidebar
         event={selectedEvent}
         open={sidebarOpen}
