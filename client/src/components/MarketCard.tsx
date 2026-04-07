@@ -19,54 +19,86 @@ interface MarketCardProps {
  */
 function TradingViewWidget({ symbol, containerId }: { symbol: string; containerId: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const initializedRef = useRef(false);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    // Clear any previous widget
-    container.innerHTML = "";
+    // Reset initialization flag when symbol/id changes
+    initializedRef.current = false;
 
-    const widgetDiv = document.createElement("div");
-    widgetDiv.className = "tradingview-widget-container__widget";
-    widgetDiv.style.height = "calc(100% - 32px)";
-    widgetDiv.style.width = "100%";
-    container.appendChild(widgetDiv);
+    function initWidget() {
+      if (!container || initializedRef.current) return;
+      // Ensure container is in the DOM and has dimensions
+      if (!document.contains(container) || container.offsetWidth === 0) return;
 
-    const copyrightDiv = document.createElement("div");
-    copyrightDiv.className = "tradingview-widget-copyright";
-    copyrightDiv.innerHTML = `<a href="https://www.tradingview.com/" rel="noopener nofollow" target="_blank" style="color:#888;font-size:10px">TradingView</a>`;
-    container.appendChild(copyrightDiv);
+      initializedRef.current = true;
 
-    const script = document.createElement("script");
-    script.type = "text/javascript";
-    script.src = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
-    script.async = true;
-    script.innerHTML = JSON.stringify({
-      autosize: true,
-      symbol: symbol,
-      interval: "60",
-      timezone: "Etc/UTC",
-      theme: "dark",
-      style: "1",
-      locale: "en",
-      backgroundColor: "rgba(13, 13, 20, 1)",
-      gridColor: "rgba(255, 255, 255, 0.04)",
-      hide_side_toolbar: true,
-      hide_top_toolbar: false,
-      hide_legend: false,
-      hide_volume: false,
-      allow_symbol_change: false,
-      save_image: false,
-      withdateranges: true,
-      calendar: false,
-      studies: [],
-      container_id: containerId,
-    });
+      // Clear any previous widget
+      container.innerHTML = "";
 
-    container.appendChild(script);
+      const widgetDiv = document.createElement("div");
+      widgetDiv.className = "tradingview-widget-container__widget";
+      widgetDiv.style.height = "calc(100% - 32px)";
+      widgetDiv.style.width = "100%";
+      container.appendChild(widgetDiv);
+
+      const copyrightDiv = document.createElement("div");
+      copyrightDiv.className = "tradingview-widget-copyright";
+      copyrightDiv.innerHTML = `<a href="https://www.tradingview.com/" rel="noopener nofollow" target="_blank" style="color:#888;font-size:10px">TradingView</a>`;
+      container.appendChild(copyrightDiv);
+
+      const script = document.createElement("script");
+      script.type = "text/javascript";
+      script.src = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
+      script.async = true;
+      script.innerHTML = JSON.stringify({
+        autosize: true,
+        symbol: symbol,
+        interval: "60",
+        timezone: "Etc/UTC",
+        theme: "dark",
+        style: "1",
+        locale: "en",
+        backgroundColor: "rgba(13, 13, 20, 1)",
+        gridColor: "rgba(255, 255, 255, 0.04)",
+        hide_side_toolbar: true,
+        hide_top_toolbar: false,
+        hide_legend: false,
+        hide_volume: false,
+        allow_symbol_change: false,
+        save_image: false,
+        withdateranges: true,
+        calendar: false,
+        studies: [],
+        container_id: containerId,
+      });
+
+      container.appendChild(script);
+    }
+
+    // Use IntersectionObserver to only init when the container is actually visible
+    // This prevents the contentWindow error when the widget is in a hidden section
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          // Small delay to ensure layout is complete
+          setTimeout(initWidget, 50);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.1 }
+    );
+
+    observer.observe(container);
+
+    // Also try immediately in case it's already visible
+    setTimeout(initWidget, 100);
 
     return () => {
+      observer.disconnect();
+      initializedRef.current = false;
       if (container) container.innerHTML = "";
     };
   }, [symbol, containerId]);

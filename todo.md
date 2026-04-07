@@ -149,3 +149,6 @@
 - [x] Primary + secondary chart layout: 1 large user-selectable primary chart (380px) + up to 4 secondary charts (200px) in 2x2 grid
 - [x] Move YouTube financial streams (Bloomberg, CNBC) out of Markets into Live Video tab
 - [x] Enhance price ticker: add absolute change (points/dollars) and market open/closed indicator
+
+## Bug Fix — TradingView contentWindow Error (Apr 2026)
+- [x] Fix "contentWindow is not available" error from TradingView widget when chart container is hidden/shown

@@ -806,7 +806,7 @@ export default function Home() {
                             </div>
                           )}
                         </div>
-                        <CardShell style={{ height: "380px" }}>
+                        <CardShell key={`primary-${primary.id}`} style={{ height: "380px" }}>
                           <MarketCard stream={primary} />
                         </CardShell>
                       </div>
@@ -818,7 +818,7 @@ export default function Home() {
                           <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(2, 1fr)", gridAutoRows: "200px" }}>
                             {secondaries.map(stream => (
                               <CardShell
-                                key={stream.id}
+                                key={`secondary-${stream.id}`}
                                 style={{ height: "200px", cursor: "pointer" }}
                                 className="hover:border-primary/40 transition-colors"
                               >
