@@ -1,4 +1,4 @@
-import { boolean, int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { boolean, int, json, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
 
 export const users = mysqlTable("users", {
   id: int("id").autoincrement().primaryKey(),
@@ -51,6 +51,7 @@ export const xAccounts = mysqlTable("x_accounts", {
   username: varchar("username", { length: 100 }).notNull(),
   displayName: varchar("displayName", { length: 255 }),
   position: int("position").notNull().default(1),
+  stance: mysqlEnum("stance", ["bullish", "bearish", "neutral", "unknown"]).notNull().default("unknown"),
   isActive: boolean("isActive").notNull().default(true),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
@@ -75,6 +76,8 @@ export const cachedTweets = mysqlTable("cached_tweets", {
   mediaUrl: varchar("mediaUrl", { length: 500 }),
   tweetUrl: varchar("tweetUrl", { length: 500 }).notNull(),
   fetchedAt: timestamp("fetchedAt").defaultNow().notNull(),
+  isFlagged: boolean("isFlagged").notNull().default(false),
+  sourceTier: mysqlEnum("sourceTier", ["tier1", "tier2", "tier3", "unknown"]).notNull().default("unknown"),
 });
 
 export type CachedTweet = typeof cachedTweets.$inferSelect;
@@ -108,3 +111,31 @@ export const conflictEvents = mysqlTable("conflict_events", {
 
 export type ConflictEvent = typeof conflictEvents.$inferSelect;
 export type InsertConflictEvent = typeof conflictEvents.$inferInsert;
+
+// Flagged news headlines — manually bookmarked by analysts
+export const flaggedHeadlines = mysqlTable("flagged_headlines", {
+  id: int("id").autoincrement().primaryKey(),
+  url: varchar("url", { length: 1000 }).notNull().unique(),
+  title: text("title").notNull(),
+  source: varchar("source", { length: 255 }),
+  topic: varchar("topic", { length: 64 }),
+  flaggedAt: timestamp("flaggedAt").defaultNow().notNull(),
+  flaggedBy: varchar("flaggedBy", { length: 64 }),
+});
+
+export type FlaggedHeadline = typeof flaggedHeadlines.$inferSelect;
+export type InsertFlaggedHeadline = typeof flaggedHeadlines.$inferInsert;
+
+// Newsletter subscription preferences per user
+export const newsletterSubscriptions = mysqlTable("newsletter_subscriptions", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().unique(),
+  topics: json("topics").$type<string[]>().notNull().default([]),
+  frequency: mysqlEnum("frequency", ["daily", "weekly", "breaking"]).notNull().default("daily"),
+  isActive: boolean("isActive").notNull().default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type NewsletterSubscription = typeof newsletterSubscriptions.$inferSelect;
+export type InsertNewsletterSubscription = typeof newsletterSubscriptions.$inferInsert;

@@ -7,6 +7,10 @@ import {
   getCachedTweets, upsertCachedTweets, getLastFetchTime, setLastFetchTime,
   getCachedConflictEvents, upsertConflictEvents, getConflictLastFetch, pruneOldConflictEvents,
   getUserByEmail,
+  getAllFlaggedHeadlines, flagHeadline, unflagHeadline,
+  setTweetFlagged,
+  getNewsletterPrefs, upsertNewsletterPrefs, getAllNewsletterSubscribers,
+  getAllUsers, updateUserRole,
 } from "./db";
 import { COOKIE_NAME } from "@shared/const";
 import { callDataApi } from "./_core/dataApi";
@@ -62,6 +66,30 @@ const xAccountInput = z.object({
   position: z.number().int().min(1).optional(),
   isActive: z.boolean().optional(),
 });
+
+// ─── Placeholder STRATEGOS intelligence data ─────────────────────────────────
+const STRATEGOS_ANALYSIS = {
+  situation: { text: "Escalating multi-front conflict with elevated risk of regional spillover. Energy markets under pressure.", severity: "high" as const },
+  scenarios: [
+    { id: 1, title: "Ceasefire Negotiation", probability: 22, trend: "up" as const, description: "Back-channel diplomatic contacts reported. US and EU mediators engaged. Requires mutual de-escalation signals." },
+    { id: 2, title: "Controlled Escalation", probability: 45, trend: "stable" as const, description: "Both sides maintain current operational tempo. No major territorial shifts. Proxy actors remain active." },
+    { id: 3, title: "Regional Spillover", probability: 33, trend: "up" as const, description: "Cross-border incidents increasing. Neighbouring states raising alert levels. Energy infrastructure at risk." },
+  ],
+  signals: [
+    { id: 1, text: "Unusual military logistics activity near northern border crossing", strength: "strong" as const, source: "OSINT", time: "2h ago" },
+    { id: 2, text: "Diplomatic back-channel confirmed by two independent sources", strength: "strong" as const, source: "Signals", time: "4h ago" },
+    { id: 3, text: "Energy futures spiking — Brent crude +3.2% in pre-market", strength: "medium" as const, source: "Markets", time: "1h ago" },
+    { id: 4, text: "Social media blackout reported in contested zone", strength: "medium" as const, source: "OSINT", time: "6h ago" },
+    { id: 5, text: "UN Security Council emergency session requested", strength: "weak" as const, source: "Diplomatic", time: "8h ago" },
+  ],
+  tripWires: [
+    { id: 1, text: "Strike on critical infrastructure (power grid / port)", status: "watch" as const },
+    { id: 2, text: "Activation of mutual defence clause by regional ally", status: "monitor" as const },
+    { id: 3, text: "Oil price breach of $110/bbl sustained for 48h", status: "monitor" as const },
+    { id: 4, text: "Mass civilian displacement exceeding 500k in 72h", status: "watch" as const },
+  ],
+  updatedAt: new Date().toISOString(),
+};
 
 export const appRouter = router({
   system: systemRouter,
@@ -400,6 +428,18 @@ export const appRouter = router({
         await updateXAccount(input.id, { isActive: input.isActive });
         return { success: true };
       }),
+
+    setStance: adminProcedure
+      .input(z.object({
+        id: z.number(),
+        stance: z.enum(["bullish", "bearish", "neutral", "unknown"]),
+      }))
+      .mutation(async ({ input }) => {
+        const existing = await getXAccountById(input.id);
+        if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "X account not found" });
+        await updateXAccount(input.id, { stance: input.stance } as Parameters<typeof updateXAccount>[1]);
+        return { success: true };
+      }),
   }),
 
   // ─── Conflict Map (ACLED) ────────────────────────────────────────────────────────────────────────
@@ -573,6 +613,132 @@ export const appRouter = router({
             ? r.value
             : { symbol: input.symbols[i], points: [], currentPrice: null }
         );
+      }),
+  }),
+
+  // ─── Flagged Headlines ─────────────────────────────────────────────────────────────
+  headlines: router({
+    flagged: publicProcedure.query(async () => getAllFlaggedHeadlines()),
+
+    flag: protectedProcedure
+      .input(z.object({ url: z.string().url(), title: z.string(), source: z.string().optional(), topic: z.string().optional() }))
+      .mutation(async ({ input, ctx }) => {
+        await flagHeadline({
+          url: input.url,
+          title: input.title,
+          source: input.source ?? null,
+          topic: input.topic ?? null,
+          flaggedBy: ctx.user.openId,
+        });
+        return { success: true };
+      }),
+
+    unflag: protectedProcedure
+      .input(z.object({ url: z.string() }))
+      .mutation(async ({ input }) => {
+        await unflagHeadline(input.url);
+        return { success: true };
+      }),
+  }),
+
+  // ─── Tweet Flagging ───────────────────────────────────────────────────────────────
+  tweetFlags: router({
+    setFlag: protectedProcedure
+      .input(z.object({ tweetId: z.string(), isFlagged: z.boolean() }))
+      .mutation(async ({ input }) => {
+        await setTweetFlagged(input.tweetId, input.isFlagged);
+        return { success: true };
+      }),
+  }),
+
+  // ─── Newsletter Subscriptions ─────────────────────────────────────────────────────
+  newsletter: router({
+    getPrefs: protectedProcedure.query(async ({ ctx }) => {
+      const prefs = await getNewsletterPrefs(ctx.user.id);
+      return prefs ?? { topics: [] as string[], frequency: "daily" as const, isActive: false };
+    }),
+
+    subscribe: protectedProcedure
+      .input(z.object({
+        topics: z.array(z.string()),
+        frequency: z.enum(["daily", "weekly", "breaking", "realtime"]),
+        isActive: z.boolean().optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        await upsertNewsletterPrefs({
+          userId: ctx.user.id,
+          topics: input.topics,
+          frequency: input.frequency as "daily" | "weekly" | "breaking",
+          isActive: input.isActive ?? true,
+        });
+        return { success: true };
+      }),
+
+    savePrefs: protectedProcedure
+      .input(z.object({
+        topics: z.array(z.string()),
+        frequency: z.string(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        await upsertNewsletterPrefs({
+          userId: ctx.user.id,
+          topics: input.topics,
+          frequency: input.frequency as "daily" | "weekly" | "breaking",
+          isActive: true,
+        });
+        return { success: true };
+      }),
+
+    unsubscribe: protectedProcedure.mutation(async ({ ctx }) => {
+      await upsertNewsletterPrefs({
+        userId: ctx.user.id,
+        topics: [],
+        frequency: "daily",
+        isActive: false,
+      });
+      return { success: true };
+    }),
+
+    listSubscribers: adminProcedure.query(async () => getAllNewsletterSubscribers()),
+  }),
+
+  // ─── Intelligence / STRATEGOS ─────────────────────────────────────────────────────
+  intelligence: router({
+    getAnalysis: publicProcedure.query(async () => STRATEGOS_ANALYSIS),
+    chat: protectedProcedure
+      .input(z.object({
+        message: z.string().min(1).max(2000),
+        history: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string() })).optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { invokeLLM } = await import("./_core/llm");
+        const systemPrompt = `You are STRATEGOS, an advanced geopolitical intelligence analyst embedded in the Sentinel platform.
+You are currently analysing the US\u2013Iran Ceasefire scenario.
+Key context:
+- 3 scenarios: Ceasefire holds (28%), Escalation to direct strikes (42%), Diplomatic off-ramp via Oman (30%)
+- Active trip-wires: USS Nimitz repositioned to Gulf (ACTIVE), Strait of Hormuz watch (WATCH), IAEA access watch (WATCH)
+- Key signals: IRGC naval exercises extended, Saudi FM in Washington, Oil +3.2%, US travel advisory
+Provide concise, analytical responses. Use precise language. Avoid speculation beyond available signals.
+Keep responses under 200 words.`;
+        const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
+          { role: "system", content: systemPrompt },
+          ...(input.history ?? []).map(h => ({ role: h.role as "user" | "assistant", content: h.content as string })),
+          { role: "user", content: input.message },
+        ];
+        const res = await invokeLLM({ messages });
+        const reply = res.choices?.[0]?.message?.content ?? "No response from intelligence engine.";
+        return { reply };
+      }),
+  }),
+
+  // ─── Admin: Users ─────────────────────────────────────────────────────────────────
+  adminUsers: router({
+    list: adminProcedure.query(async () => getAllUsers()),
+    setRole: adminProcedure
+      .input(z.object({ userId: z.number(), role: z.enum(["user", "admin"]) }))
+      .mutation(async ({ input }) => {
+        await updateUserRole(input.userId, input.role);
+        return { success: true };
       }),
   }),
 

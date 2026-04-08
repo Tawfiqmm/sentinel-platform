@@ -4,17 +4,19 @@ interface Tweet {
   id: number;
   tweetId: string;
   username: string;
-  displayName: string | null;
-  profileImageUrl: string | null;
+  displayName?: string | null;
+  profileImageUrl?: string | null;
   text: string;
   createdAt: Date | string;
   likeCount: number;
   retweetCount: number;
   replyCount: number;
   impressionCount: number;
-  mediaUrl: string | null;
+  mediaUrl?: string | null;
   tweetUrl: string;
   fetchedAt: Date | string;
+  isFlagged?: boolean;
+  sourceTier?: string;
 }
 
 interface TweetCardProps {

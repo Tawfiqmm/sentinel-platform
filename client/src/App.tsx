@@ -7,6 +7,7 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 import Admin from "./pages/Admin";
 import Landing from "./pages/Landing";
+import Preferences from "./pages/Preferences";
 import { useAuth } from "./_core/hooks/useAuth";
 
 // ─── Smart root route: Landing for guests, Dashboard for authenticated users ──
@@ -27,6 +28,7 @@ function Router() {
       <Route path={"/"} component={RootRoute} />
       <Route path={"/dashboard"} component={Home} />
       <Route path={"/admin"} component={Admin} />
+      <Route path={"/preferences"} component={Preferences} />
       <Route path={"/404"} component={NotFound} />
       <Route component={NotFound} />
     </Switch>

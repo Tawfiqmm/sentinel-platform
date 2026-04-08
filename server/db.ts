@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lt, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, lt, inArray, asc } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   cachedTweets, InsertCachedTweet,
@@ -8,6 +8,8 @@ import {
   xFetchLog,
   InsertUser, users,
   conflictEvents, InsertConflictEvent,
+  flaggedHeadlines, InsertFlaggedHeadline,
+  newsletterSubscriptions, InsertNewsletterSubscription,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
@@ -264,4 +266,76 @@ export async function pruneOldConflictEvents() {
   if (!db) return;
   const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
   await db.delete(conflictEvents).where(lt(conflictEvents.fetchedAt, cutoff));
+}
+
+// ─── Flagged Headlines helpers ─────────────────────────────────────────────────
+
+export async function getAllFlaggedHeadlines() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(flaggedHeadlines).orderBy(desc(flaggedHeadlines.flaggedAt));
+}
+
+export async function flagHeadline(data: InsertFlaggedHeadline) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.insert(flaggedHeadlines).values(data).onDuplicateKeyUpdate({ set: { flaggedAt: new Date() } });
+}
+
+export async function unflagHeadline(url: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.delete(flaggedHeadlines).where(eq(flaggedHeadlines.url, url));
+}
+
+export async function isHeadlineFlagged(url: string): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  const result = await db.select({ id: flaggedHeadlines.id }).from(flaggedHeadlines).where(eq(flaggedHeadlines.url, url)).limit(1);
+  return result.length > 0;
+}
+
+// ─── Tweet flag helpers ────────────────────────────────────────────────────────
+
+export async function setTweetFlagged(tweetId: string, isFlagged: boolean) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(cachedTweets).set({ isFlagged }).where(eq(cachedTweets.tweetId, tweetId));
+}
+
+// ─── Newsletter Subscription helpers ──────────────────────────────────────────
+
+export async function getNewsletterPrefs(userId: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(newsletterSubscriptions).where(eq(newsletterSubscriptions.userId, userId)).limit(1);
+  return result[0] ?? null;
+}
+
+export async function upsertNewsletterPrefs(data: InsertNewsletterSubscription) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.insert(newsletterSubscriptions).values(data).onDuplicateKeyUpdate({
+    set: { topics: data.topics, frequency: data.frequency, isActive: data.isActive ?? true },
+  });
+}
+
+export async function getAllNewsletterSubscribers() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(newsletterSubscriptions).orderBy(desc(newsletterSubscriptions.createdAt));
+}
+
+// ─── User admin helpers ────────────────────────────────────────────────────────
+
+export async function getAllUsers() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(users).orderBy(asc(users.createdAt));
+}
+
+export async function updateUserRole(userId: number, role: "user" | "admin") {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(users).set({ role }).where(eq(users.id, userId));
 }

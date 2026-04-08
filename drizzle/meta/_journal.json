@@ -29,6 +29,13 @@
       "when": 1774713943221,
       "tag": "0003_whole_sphinx",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1775683818642,
+      "tag": "0004_unknown_vanisher",
+      "breakpoints": true
     }
   ]
 }

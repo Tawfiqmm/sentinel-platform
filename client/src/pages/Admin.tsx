@@ -6,7 +6,7 @@ import { Link } from "wouter";
 import {
   ArrowLeft, Plus, Pencil, Trash2, Save, X, Loader2,
   ShieldAlert, Tv2, ToggleLeft, ToggleRight, ExternalLink,
-  TrendingUp, RefreshCw,
+  TrendingUp, RefreshCw, Mail, Users, Send, Eye,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import XLogo from "@/components/XLogo";
@@ -428,6 +428,17 @@ function XAccountsTab() {
     onSuccess: () => { toast.success("Tweets refreshed for all accounts"); utils.tweets.list.invalidate(); },
     onError: e => toast.error("Refresh failed: " + e.message),
   });
+  const setStance = trpc.xAccounts.setStance.useMutation({
+    onSuccess: () => utils.xAccounts.list.invalidate(),
+    onError: e => toast.error("Stance update failed: " + e.message),
+  });
+
+  const stanceOptions = [
+    { value: "bullish", label: "Bullish", color: "oklch(0.65 0.18 160)" },
+    { value: "bearish", label: "Bearish", color: "oklch(0.65 0.18 25)" },
+    { value: "neutral", label: "Neutral", color: "oklch(0.65 0.05 260)" },
+    { value: "unknown", label: "Unknown", color: "oklch(0.45 0.02 260)" },
+  ];
 
   const startEdit = (a: XAccount) => {
     setEditingId(a.id);
@@ -545,6 +556,21 @@ function XAccountsTab() {
                     </a>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
+                    {/* Stance selector */}
+                    <select
+                      value={(a as XAccount & { stance?: string }).stance ?? "unknown"}
+                      onChange={e => setStance.mutate({ id: a.id, stance: e.target.value as "bullish" | "bearish" | "neutral" | "unknown" })}
+                      className="text-[10px] rounded px-1.5 py-1 border-0 outline-none cursor-pointer"
+                      style={{
+                        background: "oklch(0.13 0.012 260)",
+                        color: stanceOptions.find(s => s.value === ((a as XAccount & { stance?: string }).stance ?? "unknown"))?.color ?? "oklch(0.45 0.02 260)",
+                        border: "1px solid oklch(0.22 0.015 260)",
+                      }}
+                    >
+                      {stanceOptions.map(s => (
+                        <option key={s.value} value={s.value}>{s.label}</option>
+                      ))}
+                    </select>
                     <button onClick={() => toggle.mutate({ id: a.id, isActive: !a.isActive })}
                       className={cn("p-1.5 rounded transition-colors", a.isActive ? "text-green-400 hover:bg-green-400/10" : "text-muted-foreground hover:bg-secondary")}>
                       {a.isActive ? <ToggleRight className="w-4 h-4" /> : <ToggleLeft className="w-4 h-4" />}
@@ -577,9 +603,166 @@ function XAccountsTab() {
   );
 }
 
-// ─── Main Admin Page ───────────────────────────────────────────────────────────
+// ─── Newsletter Tab ─────────────────────────────────────────────────────
 
-type TabId = "channels" | "markets" | "x";
+function NewsletterTab() {
+  const { data: subscribers, isLoading } = trpc.newsletter.listSubscribers.useQuery();
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-sm font-bold text-foreground">Newsletter Subscribers</h2>
+          <p className="text-xs text-muted-foreground mt-0.5">Manage newsletter subscriptions and send campaigns.</p>
+        </div>
+        <div
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs"
+          style={{ background: "oklch(0.55 0.18 250 / 0.1)", border: "1px solid oklch(0.55 0.18 250 / 0.3)", color: "oklch(0.75 0.18 250)" }}
+        >
+          <Mail className="w-3 h-3" />
+          {isLoading ? "..." : `${subscribers?.length ?? 0} subscribers`}
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="flex items-center justify-center h-24 gap-2 text-muted-foreground">
+          <Loader2 className="w-4 h-4 animate-spin" />
+          <span className="text-xs">Loading subscribers...</span>
+        </div>
+      ) : !subscribers?.length ? (
+        <div
+          className="flex flex-col items-center justify-center h-32 gap-2 rounded-xl"
+          style={{ background: "oklch(0.10 0.01 260)", border: "1px solid oklch(0.18 0.012 260)" }}
+        >
+          <Mail className="w-6 h-6 text-muted-foreground" />
+          <p className="text-xs text-muted-foreground">No subscribers yet.</p>
+        </div>
+      ) : (
+        <div className="rounded-xl overflow-hidden" style={{ border: "1px solid oklch(0.20 0.015 260)" }}>
+          <table className="w-full text-xs">
+            <thead>
+              <tr style={{ background: "oklch(0.11 0.01 260)", borderBottom: "1px solid oklch(0.18 0.012 260)" }}>
+                <th className="text-left px-4 py-2 text-muted-foreground font-medium">User</th>
+                <th className="text-left px-4 py-2 text-muted-foreground font-medium">Topics</th>
+                <th className="text-left px-4 py-2 text-muted-foreground font-medium">Frequency</th>
+                <th className="text-left px-4 py-2 text-muted-foreground font-medium">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {subscribers.map((sub: { userId: number; topics: string[] | null; frequency: string | null; isActive: boolean | null; updatedAt: Date }, i: number) => (
+                <tr key={sub.userId}
+                  className="border-t"
+                  style={{ borderColor: "oklch(0.15 0.012 260)", background: i % 2 === 0 ? "oklch(0.09 0.008 260)" : "oklch(0.10 0.01 260)" }}
+                >
+                  <td className="px-4 py-2 text-foreground font-mono">{sub.userId}</td>
+                  <td className="px-4 py-2 text-muted-foreground">
+                    {(sub.topics ?? []).join(", ") || "—"}
+                  </td>
+                  <td className="px-4 py-2">
+                    <span className="px-1.5 py-0.5 rounded text-[10px]" style={{ background: "oklch(0.13 0.01 260)", color: "oklch(0.65 0.03 260)" }}>
+                      {sub.frequency ?? "daily"}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2">
+                    <span
+                      className="px-1.5 py-0.5 rounded text-[10px] font-bold"
+                      style={{
+                        background: sub.isActive ? "oklch(0.55 0.18 160 / 0.15)" : "oklch(0.20 0.01 260)",
+                        color: sub.isActive ? "#34d399" : "oklch(0.45 0.02 260)",
+                      }}
+                    >
+                      {sub.isActive ? "Active" : "Inactive"}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Users Tab ─────────────────────────────────────────────────────
+
+function UsersTab() {
+  const utils = trpc.useUtils();
+  const { data: users, isLoading } = trpc.adminUsers.list.useQuery();
+  const setRole = trpc.adminUsers.setRole.useMutation({
+    onSuccess: () => { toast.success("Role updated"); utils.adminUsers.list.invalidate(); },
+    onError: e => toast.error(e.message),
+  });
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-sm font-bold text-foreground">User Management</h2>
+        <p className="text-xs text-muted-foreground mt-0.5">View all users and manage admin roles.</p>
+      </div>
+
+      {isLoading ? (
+        <div className="flex items-center justify-center h-24 gap-2 text-muted-foreground">
+          <Loader2 className="w-4 h-4 animate-spin" />
+          <span className="text-xs">Loading users...</span>
+        </div>
+      ) : !users?.length ? (
+        <div
+          className="flex flex-col items-center justify-center h-32 gap-2 rounded-xl"
+          style={{ background: "oklch(0.10 0.01 260)", border: "1px solid oklch(0.18 0.012 260)" }}
+        >
+          <Users className="w-6 h-6 text-muted-foreground" />
+          <p className="text-xs text-muted-foreground">No users found.</p>
+        </div>
+      ) : (
+        <div className="rounded-xl overflow-hidden" style={{ border: "1px solid oklch(0.20 0.015 260)" }}>
+          <table className="w-full text-xs">
+            <thead>
+              <tr style={{ background: "oklch(0.11 0.01 260)", borderBottom: "1px solid oklch(0.18 0.012 260)" }}>
+                <th className="text-left px-4 py-2 text-muted-foreground font-medium">Name</th>
+                <th className="text-left px-4 py-2 text-muted-foreground font-medium">Email</th>
+                <th className="text-left px-4 py-2 text-muted-foreground font-medium">Role</th>
+                <th className="text-left px-4 py-2 text-muted-foreground font-medium">Joined</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((u: { id: number; name: string | null; email: string | null; role: "user" | "admin"; createdAt: Date }, i: number) => (
+                <tr key={u.id}
+                  className="border-t"
+                  style={{ borderColor: "oklch(0.15 0.012 260)", background: i % 2 === 0 ? "oklch(0.09 0.008 260)" : "oklch(0.10 0.01 260)" }}
+                >
+                  <td className="px-4 py-2 text-foreground font-medium">{u.name ?? "—"}</td>
+                  <td className="px-4 py-2 text-muted-foreground">{u.email ?? "—"}</td>
+                  <td className="px-4 py-2">
+                    <button
+                      onClick={() => setRole.mutate({ userId: u.id, role: u.role === "admin" ? "user" : "admin" })}
+                      disabled={setRole.isPending}
+                      className="px-2 py-0.5 rounded text-[10px] font-bold transition-colors"
+                      style={{
+                        background: u.role === "admin" ? "oklch(0.55 0.18 250 / 0.15)" : "oklch(0.20 0.01 260)",
+                        color: u.role === "admin" ? "oklch(0.75 0.18 250)" : "oklch(0.50 0.02 260)",
+                        border: `1px solid ${u.role === "admin" ? "oklch(0.55 0.18 250 / 0.4)" : "oklch(0.25 0.015 260)"}`,
+                      }}
+                    >
+                      {u.role}
+                    </button>
+                  </td>
+                  <td className="px-4 py-2 text-muted-foreground">
+                    {new Date(u.createdAt).toLocaleDateString()}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Main Admin Page ──────────────────────────────────────────────
+
+type TabId = "channels" | "markets" | "x" | "newsletter" | "users";
 
 export default function Admin() {
   const { user, loading } = useAuth();
@@ -630,6 +813,8 @@ export default function Admin() {
     { id: "channels", label: "News Channels", icon: <Tv2 className="w-3.5 h-3.5" /> },
     { id: "markets", label: "Market Streams", icon: <TrendingUp className="w-3.5 h-3.5" /> },
     { id: "x", label: "X Accounts", icon: <XLogo className="w-3.5 h-3.5" /> },
+    { id: "newsletter", label: "Newsletter", icon: <Mail className="w-3.5 h-3.5" /> },
+    { id: "users", label: "Users", icon: <Users className="w-3.5 h-3.5" /> },
   ];
 
   return (
@@ -679,6 +864,8 @@ export default function Admin() {
         {activeTab === "channels" && <ChannelsTab />}
         {activeTab === "markets" && <MarketsTab />}
         {activeTab === "x" && <XAccountsTab />}
+        {activeTab === "newsletter" && <NewsletterTab />}
+        {activeTab === "users" && <UsersTab />}
       </div>
     </div>
   );

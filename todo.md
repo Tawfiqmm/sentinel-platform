@@ -179,3 +179,64 @@
 - [x] Make root URL / show landing page for unauthenticated users (sentinel.ceo opens to landing)
 - [x] After email login, redirect to / (RootRoute handles auth gating)
 - [x] /dashboard route shows the main intelligence dashboard (authenticated only)
+
+## Sentinel v2 Intelligence Layer (Apr 2026)
+
+### Database / Schema
+- [x] Add `isFlagged` boolean, `sourceTier` varchar to `cachedTweets`
+- [x] Add `stance` enum column to `xAccounts` (bullish|bearish|neutral|unknown)
+- [x] Add `newsletterSubscriptions` table (id, userId, topics JSON, frequency, createdAt)
+- [x] Add `flaggedHeadlines` table (url TEXT PK, title, source, flaggedAt, flaggedBy)
+
+### Backend (tRPC)
+- [x] `headlines.flag` mutation — insert/remove flagged headline by URL
+- [x] `headlines.flagged` query — return all flagged headlines
+- [x] `xAccounts.setStance` mutation — update stance on an X account
+- [x] `tweets.flag` mutation — toggle isFlagged on a cached tweet
+- [x] `newsletter.subscribe` mutation — upsert subscription preferences
+- [x] `newsletter.getPrefs` query — return current user's preferences
+- [x] `newsletter.listSubscribers` admin query — all subscribers
+- [x] `intelligence.getAnalysis` query — placeholder STRATEGOS analysis
+- [x] `intelligence.chat` mutation — STRATEGOS LLM chat
+- [x] `adminUsers.list` query — list all users for admin panel
+- [x] `adminUsers.setRole` mutation — update user role
+
+### Headlines Tab
+- [x] Add "Flagged" tab to NEWS_TOPICS strip
+- [x] Add credibility dot (color-coded by source tier) to each headline card
+- [x] Add flag pill button on each headline card (toggle flagged state)
+
+### Live Video Tab
+- [x] Add analysis strip below PanelHeader (last-updated summary line)
+- [x] Add offline/error overlay on ChannelCard when iframe fails to load
+
+### Social Signals Tab
+- [x] Add "High Signal" filter toggle button in PanelHeader actions
+- [x] Add stance label badge next to account name in XTimelineCard header
+- [x] Add blue dot indicator on flagged tweets in TweetCard
+
+### Analytics Tab — Intelligence Panel
+- [x] Replace "Coming Soon" with full Intelligence Panel layout
+- [x] Situation bar: 1-line current assessment with severity badge
+- [x] Scenarios section with probability bars and trigger tags
+- [x] Key Signals section with credibility dots and relevance badges
+- [x] Trip-Wires section with ACTIVE/WATCH/CLEAR status badges
+- [x] "Intel Chat" sub-tab toggle in PanelHeader
+- [x] Intel Chat view: context strip, message bubbles, quick-chips, text input
+
+### Navigation Bar
+- [x] Add "STRATEGOS Active" badge (blue pulse dot + text) to nav bar
+- [x] Add user avatar circle (initials) linking to /preferences
+
+### Newsletter Preferences Page
+- [x] New page at /preferences route in App.tsx
+- [x] Topic toggles: World / Middle East / Ukraine / Business / Intel Briefs
+- [x] Frequency radio: Real-time | Daily Digest | Weekly Brief
+- [x] Save button + Unsubscribe All button
+
+### Admin Panel
+- [x] Add "Newsletter" tab: subscriber count, subscriber table
+- [x] Add Users tab with user list and role toggle
+
+### Tests
+- [x] All 60 tests passing (6 test files)

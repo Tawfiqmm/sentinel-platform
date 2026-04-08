@@ -13,22 +13,25 @@ interface XTimelineCardProps {
     id: number;
     tweetId: string;
     username: string;
-    displayName: string | null;
-    profileImageUrl: string | null;
+    displayName?: string | null;
+    profileImageUrl?: string | null;
     text: string;
     createdAt: Date | string;
     likeCount: number;
     retweetCount: number;
     replyCount: number;
     impressionCount: number;
-    mediaUrl: string | null;
+    mediaUrl?: string | null;
     tweetUrl: string;
     fetchedAt: Date | string;
+    isFlagged?: boolean;
+    sourceTier?: string;
   }>;
   isLoading: boolean;
+  stancePill?: React.ReactNode;
 }
 
-export default function XTimelineCard({ account, tweets, isLoading }: XTimelineCardProps) {
+export default function XTimelineCard({ account, tweets, isLoading, stancePill }: XTimelineCardProps) {
   const utils = trpc.useUtils();
 
   const toggleActive = trpc.xAccounts.toggleActive.useMutation({
@@ -54,9 +57,12 @@ export default function XTimelineCard({ account, tweets, isLoading }: XTimelineC
         style={{ background: "oklch(0.11 0.01 260)" }}>
         <XLogo className="w-3.5 h-3.5 text-sky-400 shrink-0" />
         <div className="flex-1 min-w-0">
-          <p className="text-[11px] font-semibold text-foreground truncate">
-            {account.displayName || `@${account.username}`}
-          </p>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <p className="text-[11px] font-semibold text-foreground truncate">
+              {account.displayName || `@${account.username}`}
+            </p>
+            {stancePill}
+          </div>
           <p className="text-[10px] text-muted-foreground">@{account.username}</p>
         </div>
         <div className="flex items-center gap-1 shrink-0">

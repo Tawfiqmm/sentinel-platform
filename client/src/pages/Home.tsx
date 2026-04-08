@@ -12,6 +12,8 @@ import {
   Map as MapIcon, ExternalLink, AlertTriangle,
   Radio, Clock, Maximize2, Minimize2, RefreshCw,
   Newspaper, ChevronDown, ChevronUp, ArrowUpRight,
+  Flag, User, ChevronRight, MessageSquare, Send,
+  Zap, BarChart2, Target, ShieldAlert, Eye,
 } from "lucide-react";
 import XLogo from "@/components/XLogo";
 import { cn } from "@/lib/utils";
@@ -146,6 +148,28 @@ function MarketPriceTicker() {
   );
 }
 
+// ─── Source credibility tier lookup ─────────────────────────────────────────
+const TIER1_SOURCES = ["reuters", "associated press", "ap", "bloomberg", "bbc", "bbc news"];
+const TIER2_SOURCES = ["al jazeera", "al jazeera english", "france 24", "france24", "the guardian", "financial times", "ft"];
+function getSourceTier(source: string | undefined): "tier1" | "tier2" | "tier3" {
+  if (!source) return "tier3";
+  const s = source.toLowerCase();
+  if (TIER1_SOURCES.some(t => s.includes(t))) return "tier1";
+  if (TIER2_SOURCES.some(t => s.includes(t))) return "tier2";
+  return "tier3";
+}
+function CredibilityDot({ tier }: { tier: "tier1" | "tier2" | "tier3" }) {
+  const colors = { tier1: "#34d399", tier2: "#f59e0b", tier3: "#f87171" };
+  const labels = { tier1: "Tier 1 — High credibility", tier2: "Tier 2 — Moderate credibility", tier3: "Tier 3 — Opinion/narrative" };
+  return (
+    <span
+      className="w-1.5 h-1.5 rounded-full shrink-0 mt-0.5"
+      style={{ background: colors[tier], boxShadow: `0 0 3px ${colors[tier]}` }}
+      title={labels[tier]}
+    />
+  );
+}
+
 // ─── News Headline Feed ───────────────────────────────────────────────────────
 const NEWS_TOPICS = [
   { id: "world",    label: "World" },
@@ -153,14 +177,25 @@ const NEWS_TOPICS = [
   { id: "ukraine",  label: "Ukraine" },
   { id: "business", label: "Business" },
 ] as const;
-type NewsTopic = typeof NEWS_TOPICS[number]["id"];
+type NewsTopic = typeof NEWS_TOPICS[number]["id"] | "flagged";
 
-function NewsHeadlineFeed() {
+const ACTIVE_ANALYSIS_NAME = "US\u2013Iran";
+
+function NewsHeadlineFeed({ onGoToAnalytics }: { onGoToAnalytics: () => void }) {
   const [topic, setTopic] = useState<NewsTopic>("world");
   const { data, isLoading, refetch } = trpc.newsFeed.headlines.useQuery(
-    { topic, limit: 30 },
-    { refetchInterval: 5 * 60 * 1000, staleTime: 2 * 60 * 1000 }
+    { topic: topic === "flagged" ? "world" : topic, limit: 30 },
+    { refetchInterval: 5 * 60 * 1000, staleTime: 2 * 60 * 1000, enabled: topic !== "flagged" }
   );
+  const { data: flaggedData, isLoading: flaggedLoading, refetch: refetchFlagged } = trpc.headlines.flagged.useQuery(
+    undefined, { staleTime: 60 * 1000 }
+  );
+  const flagMutation = trpc.headlines.flag.useMutation({ onSuccess: () => refetchFlagged() });
+  const unflagMutation = trpc.headlines.unflag.useMutation({ onSuccess: () => refetchFlagged() });
+  const utils = trpc.useUtils();
+  const { user } = useAuth();
+
+  const flaggedUrls = useMemo(() => new Set((flaggedData ?? []).map(f => f.url)), [flaggedData]);
 
   const formatTime = (pubDate: string) => {
     try {
@@ -169,13 +204,19 @@ function NewsHeadlineFeed() {
     } catch { return ""; }
   };
 
+  const displayItems = topic === "flagged"
+    ? (flaggedData ?? []).map(f => ({ title: f.title, link: f.url, source: f.source ?? undefined, pubDate: f.flaggedAt?.toString() }))
+    : (data?.items ?? []);
+
+  const isDisplayLoading = topic === "flagged" ? flaggedLoading : isLoading;
+
   return (
     <div className="flex flex-col h-full">
       <PanelHeader
         icon={<Newspaper className="w-3.5 h-3.5" />}
         label="Headlines"
         actions={
-          <button onClick={() => refetch()} className="p-0.5 rounded text-muted-foreground hover:text-foreground transition-colors" title="Refresh">
+          <button onClick={() => topic === "flagged" ? refetchFlagged() : refetch()} className="p-0.5 rounded text-muted-foreground hover:text-foreground transition-colors" title="Refresh">
             <RefreshCw className="w-3 h-3" />
           </button>
         }
@@ -184,57 +225,103 @@ function NewsHeadlineFeed() {
       {/* Topic tabs */}
       <div className="flex items-center gap-0 shrink-0 overflow-x-auto"
         style={{ borderBottom: "1px solid oklch(0.18 0.012 260)", background: "oklch(0.095 0.009 260)" }}>
-        {NEWS_TOPICS.map(t => (
+        {([...NEWS_TOPICS, { id: "flagged" as const, label: "Flagged" }]).map(t => (
           <button
             key={t.id}
             onClick={() => setTopic(t.id)}
             className={cn(
-              "px-3 py-1.5 text-[10px] font-medium transition-colors shrink-0 border-b-2",
+              "px-3 py-1.5 text-[10px] font-medium transition-colors shrink-0 border-b-2 flex items-center gap-1",
               topic === t.id
-                ? "text-foreground border-primary"
+                ? t.id === "flagged" ? "text-amber-400 border-amber-400" : "text-foreground border-primary"
                 : "text-muted-foreground border-transparent hover:text-foreground"
             )}
           >
+            {t.id === "flagged" && <Flag className="w-2.5 h-2.5" />}
             {t.label}
+            {t.id === "flagged" && (flaggedData?.length ?? 0) > 0 && (
+              <span className="ml-0.5 text-[9px] px-1 py-0 rounded-full font-bold"
+                style={{ background: "oklch(0.65 0.18 50 / 0.25)", color: "#f59e0b" }}>
+                {flaggedData!.length}
+              </span>
+            )}
           </button>
         ))}
       </div>
 
       {/* Headlines list */}
       <div className="flex-1 overflow-y-auto">
-        {isLoading ? (
+        {isDisplayLoading ? (
           <div className="flex items-center justify-center h-24 gap-2 text-muted-foreground">
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
             <span className="text-xs">Loading headlines...</span>
           </div>
-        ) : !data?.items.length ? (
-          <div className="flex items-center justify-center h-24 text-muted-foreground text-xs">No headlines available</div>
+        ) : !displayItems.length ? (
+          <div className="flex items-center justify-center h-24 text-muted-foreground text-xs">
+            {topic === "flagged" ? "No flagged headlines yet" : "No headlines available"}
+          </div>
         ) : (
           <div className="divide-y" style={{ borderColor: "oklch(0.15 0.012 260)" }}>
-            {data.items.map((item, i) => (
-              <a
-                key={i}
-                href={item.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-start gap-2 px-3 py-2 hover:bg-white/5 transition-colors group"
-              >
-                <div className="flex-1 min-w-0">
-                  <p className="text-[11px] font-medium text-foreground leading-snug group-hover:text-primary transition-colors line-clamp-2">
-                    {item.title}
-                  </p>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    {item.source && (
-                      <span className="text-[10px] text-muted-foreground truncate">{item.source}</span>
-                    )}
-                    {item.pubDate && (
-                      <span className="text-[10px] text-muted-foreground shrink-0">{formatTime(item.pubDate)}</span>
-                    )}
+            {displayItems.map((item, i) => {
+              const tier = getSourceTier(item.source);
+              const isFlagged = flaggedUrls.has(item.link ?? "");
+              return (
+                <div key={i} className="flex items-start gap-2 px-3 py-2 hover:bg-white/5 transition-colors group relative">
+                  {/* Credibility dot */}
+                  <CredibilityDot tier={tier} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start gap-1.5 flex-wrap">
+                      <a
+                        href={item.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[11px] font-medium text-foreground leading-snug group-hover:text-primary transition-colors line-clamp-2 flex-1"
+                      >
+                        {item.title}
+                      </a>
+                      {isFlagged && (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onGoToAnalytics(); }}
+                          className="shrink-0 text-[9px] px-1.5 py-0.5 rounded font-medium transition-colors"
+                          style={{ background: "oklch(0.55 0.18 250 / 0.2)", color: "oklch(0.75 0.18 250)", border: "1px solid oklch(0.55 0.18 250 / 0.4)" }}
+                          title="View in Analytics"
+                        >
+                          {ACTIVE_ANALYSIS_NAME}
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      {item.source && (
+                        <span className="text-[10px] text-muted-foreground truncate">{item.source}</span>
+                      )}
+                      {item.pubDate && (
+                        <span className="text-[10px] text-muted-foreground shrink-0">{formatTime(item.pubDate)}</span>
+                      )}
+                    </div>
                   </div>
+                  {/* Admin flag toggle */}
+                  {user?.role === "admin" && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (isFlagged) {
+                          unflagMutation.mutate({ url: item.link ?? "" });
+                        } else {
+                          flagMutation.mutate({ url: item.link ?? "", title: item.title, source: item.source });
+                        }
+                      }}
+                      className="shrink-0 p-0.5 rounded transition-colors"
+                      style={{ color: isFlagged ? "#f59e0b" : "oklch(0.35 0.01 260)" }}
+                      title={isFlagged ? "Unflag headline" : "Flag headline"}
+                    >
+                      <Flag className="w-2.5 h-2.5" />
+                    </button>
+                  )}
+                  <a href={item.link} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>
+                    <ArrowUpRight className="w-3 h-3 text-muted-foreground group-hover:text-primary shrink-0 mt-0.5 transition-colors" />
+                  </a>
                 </div>
-                <ArrowUpRight className="w-3 h-3 text-muted-foreground group-hover:text-primary shrink-0 mt-0.5 transition-colors" />
-              </a>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -401,9 +488,437 @@ function ChannelSelectorStrip({
   );
 }
 
-// ─── Main Home component ──────────────────────────────────────────────────────
-export default function Home() {
-  const { data: channels, isLoading: channelsLoading } = trpc.channels.list.useQuery();
+// ─── Stance label config ─────────────────────────────────────────────────────
+const STANCE_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
+  bullish:  { label: "Bullish",      color: "#34d399", bg: "oklch(0.55 0.18 160 / 0.15)" },
+  bearish:  { label: "Bearish",      color: "#f87171", bg: "oklch(0.55 0.18 15 / 0.15)" },
+  neutral:  { label: "Neutral",      color: "oklch(0.60 0.02 260)", bg: "oklch(0.20 0.01 260)" },
+  unknown:  { label: "Unknown",      color: "oklch(0.50 0.02 260)", bg: "oklch(0.15 0.01 260)" },
+  // Legacy values from spec
+  institutional: { label: "Institutional", color: "#60a5fa", bg: "oklch(0.55 0.18 250 / 0.15)" },
+  "pro-narrative": { label: "Pro-Narrative", color: "#f59e0b", bg: "oklch(0.55 0.18 50 / 0.15)" },
+  official:  { label: "Official",    color: "#34d399", bg: "oklch(0.55 0.18 160 / 0.15)" },
+};
+
+function StancePill({ stance }: { stance: string }) {
+  const cfg = STANCE_CONFIG[stance] ?? STANCE_CONFIG.unknown;
+  return (
+    <span
+      className="text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0"
+      style={{ color: cfg.color, background: cfg.bg, border: `1px solid ${cfg.color}40` }}
+    >
+      {cfg.label}
+    </span>
+  );
+}
+
+// ─── Intelligence Panel (Analytics tab) ─────────────────────────────────────────────────
+const INTEL_SCENARIOS = [
+  {
+    id: 1, label: "Ceasefire holds (30 days)",
+    probability: 28, direction: "neutral" as const,
+    rationale: "Diplomatic back-channels active; Qatar mediating. Fragile given domestic political pressures on both sides.",
+    triggers: ["UN SC resolution passes", "Prisoner exchange confirmed"],
+  },
+  {
+    id: 2, label: "Escalation to direct strikes",
+    probability: 42, direction: "bearish" as const,
+    rationale: "IRGC rhetoric elevated; US carrier group repositioned to Gulf. Historical pattern: 3 of 4 prior standoffs escalated after 14 days.",
+    triggers: ["Strait of Hormuz incident", "Proxy attack on US assets"],
+  },
+  {
+    id: 3, label: "Diplomatic off-ramp via Oman",
+    probability: 30, direction: "bullish" as const,
+    rationale: "Oman back-channel confirmed by two independent sources. Both sides signalling willingness to de-escalate publicly.",
+    triggers: ["Oman FM visits Tehran", "US sanctions waiver announced"],
+  },
+];
+
+const INTEL_SIGNALS = [
+  { id: 1, source: "Reuters", text: "Iran IRGC naval exercises in Strait of Hormuz extended by 48 hours", time: "2h ago", tier: "tier1" as const, relevance: "high" as const },
+  { id: 2, source: "Al Arabiya", text: "Saudi FM arrives in Washington for emergency consultations", time: "4h ago", tier: "tier2" as const, relevance: "high" as const },
+  { id: 3, source: "Bloomberg", text: "Oil futures spike 3.2% on supply disruption fears", time: "5h ago", tier: "tier1" as const, relevance: "medium" as const },
+  { id: 4, source: "BBC", text: "US State Dept issues travel advisory for Gulf region", time: "6h ago", tier: "tier1" as const, relevance: "medium" as const },
+];
+
+const INTEL_TRIPWIRES = [
+  { id: 1, label: "Strait of Hormuz closure", status: "watch" as const, description: "Any confirmed blockage triggers Oil +15%, immediate escalation scenario" },
+  { id: 2, label: "US carrier group enters Persian Gulf", status: "active" as const, description: "USS Nimitz repositioned; within strike range as of 08:00 UTC" },
+  { id: 3, label: "IAEA access suspended", status: "watch" as const, description: "Iran has threatened to expel inspectors if new sanctions imposed" },
+  { id: 4, label: "Proxy attack on Saudi Aramco", status: "clear" as const, description: "No credible intelligence; Houthi activity at reduced tempo" },
+];
+
+const TRIPWIRE_STATUS_CONFIG = {
+  active: { label: "ACTIVE",  color: "#f87171", bg: "oklch(0.55 0.18 15 / 0.15)",  dot: "#f87171" },
+  watch:  { label: "WATCH",   color: "#f59e0b", bg: "oklch(0.55 0.18 50 / 0.15)",  dot: "#f59e0b" },
+  clear:  { label: "CLEAR",   color: "#34d399", bg: "oklch(0.55 0.18 160 / 0.15)", dot: "#34d399" },
+};
+
+function IntelligencePanel() {
+  const [view, setView] = useState<"panel" | "chat">("panel");
+  const [chatMessages, setChatMessages] = useState<Array<{ role: "user" | "assistant"; text: string }>>([]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+  const chatMutation = trpc.intelligence.chat.useMutation();
+  const chatEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [chatMessages]);
+
+  const sendChat = async () => {
+    const text = chatInput.trim();
+    if (!text || chatLoading) return;
+    setChatInput("");
+    setChatLoading(true);
+    const newMessages = [...chatMessages, { role: "user" as const, text }];
+    setChatMessages(newMessages);
+    try {
+      const res = await chatMutation.mutateAsync({ message: text, history: chatMessages.map(m => ({ role: m.role, content: m.text })) });
+      const replyText = typeof res.reply === "string" ? res.reply : String(res.reply ?? "");
+      setChatMessages([...newMessages, { role: "assistant", text: replyText }]);
+    } catch {
+      setChatMessages([...newMessages, { role: "assistant", text: "Unable to reach intelligence engine. Please try again." }]);
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+  const QUICK_CHIPS = [
+    "What is the probability of escalation?",
+    "Which signals are most significant?",
+    "What are the key trip-wires to watch?",
+    "How does this affect oil prices?",
+  ];
+
+  return (
+    <div className="flex flex-col h-full">
+      {/* Header */}
+      <PanelHeader
+        icon={<TrendingUp className="w-3.5 h-3.5" />}
+        label="Intelligence"
+        badge={
+          <span
+            className="text-[9px] font-bold px-1.5 py-0.5 rounded-full uppercase tracking-widest"
+            style={{ background: "oklch(0.55 0.18 250 / 0.2)", color: "oklch(0.75 0.18 250)", border: "1px solid oklch(0.55 0.18 250 / 0.4)" }}
+          >
+            STRATEGOS Active
+          </span>
+        }
+        actions={
+          <div className="flex items-center gap-0.5">
+            <button
+              onClick={() => setView("panel")}
+              className={cn("text-[9px] px-1.5 py-0.5 rounded transition-colors", view === "panel" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
+              style={{ background: view === "panel" ? "oklch(0.65 0.18 250 / 0.15)" : "transparent", border: `1px solid ${view === "panel" ? "oklch(0.65 0.18 250 / 0.4)" : "oklch(0.20 0.015 260)"}` }}
+            >
+              Panel
+            </button>
+            <button
+              onClick={() => setView("chat")}
+              className={cn("flex items-center gap-0.5 text-[9px] px-1.5 py-0.5 rounded transition-colors", view === "chat" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
+              style={{ background: view === "chat" ? "oklch(0.65 0.18 250 / 0.15)" : "transparent", border: `1px solid ${view === "chat" ? "oklch(0.65 0.18 250 / 0.4)" : "oklch(0.20 0.015 260)"}` }}
+            >
+              <MessageSquare className="w-2.5 h-2.5" /> Intel Chat
+            </button>
+          </div>
+        }
+      />
+
+      {/* Situation bar */}
+      <div
+        className="flex items-center gap-2 px-3 shrink-0"
+        style={{ height: "28px", background: "oklch(0.065 0.006 260)", borderBottom: "1px solid oklch(0.18 0.012 260)" }}
+      >
+        <span className="w-1.5 h-1.5 rounded-full shrink-0 animate-pulse" style={{ background: "#f59e0b" }} />
+        <span className="text-[10px] font-mono text-muted-foreground truncate flex-1">
+          Active: US\u2013Iran Ceasefire Scenario &nbsp;&middot;&nbsp; Risk: <span style={{ color: "#f87171" }}>HIGH</span>
+          &nbsp;&middot;&nbsp; Oil: <span style={{ color: "#f59e0b" }}>+3.2%</span>
+          &nbsp;&middot;&nbsp; Updated: 2h ago
+        </span>
+      </div>
+
+      {view === "panel" ? (
+        /* ── 3-column intelligence panel ── */
+        <div className="flex-1 overflow-y-auto p-2 space-y-2">
+
+          {/* Scenarios */}
+          <div className="rounded-lg overflow-hidden" style={{ border: "1px solid oklch(0.20 0.015 260)" }}>
+            <div className="flex items-center gap-2 px-3 py-1.5" style={{ background: "oklch(0.11 0.01 260)", borderBottom: "1px solid oklch(0.18 0.012 260)" }}>
+              <BarChart2 className="w-3 h-3" style={{ color: "oklch(0.65 0.18 250)" }} />
+              <span className="text-[10px] font-bold uppercase tracking-widest text-foreground">Scenarios</span>
+            </div>
+            <div className="divide-y" style={{ borderColor: "oklch(0.15 0.012 260)" }}>
+              {INTEL_SCENARIOS.map(s => {
+                const barColor = s.direction === "bearish" ? "#f87171" : s.direction === "bullish" ? "#34d399" : "#60a5fa";
+                return (
+                  <div key={s.id} className="px-3 py-2.5" style={{ background: "oklch(0.09 0.008 260)" }}>
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="text-[11px] font-semibold text-foreground flex-1">{s.label}</span>
+                      <span className="text-[13px] font-bold shrink-0" style={{ color: barColor }}>{s.probability}%</span>
+                    </div>
+                    {/* Probability bar */}
+                    <div className="w-full rounded-full mb-1.5" style={{ height: "3px", background: "oklch(0.20 0.015 260)" }}>
+                      <div className="rounded-full h-full" style={{ width: `${s.probability}%`, background: barColor }} />
+                    </div>
+                    <p className="text-[10px] text-muted-foreground leading-relaxed mb-1.5">{s.rationale}</p>
+                    <div className="flex flex-wrap gap-1">
+                      {s.triggers.map((t, i) => (
+                        <span key={i} className="text-[9px] px-1.5 py-0.5 rounded"
+                          style={{ background: "oklch(0.13 0.01 260)", color: "oklch(0.55 0.03 260)", border: "1px solid oklch(0.20 0.015 260)" }}>
+                          {t}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Key Signals */}
+          <div className="rounded-lg overflow-hidden" style={{ border: "1px solid oklch(0.20 0.015 260)" }}>
+            <div className="flex items-center gap-2 px-3 py-1.5" style={{ background: "oklch(0.11 0.01 260)", borderBottom: "1px solid oklch(0.18 0.012 260)" }}>
+              <Eye className="w-3 h-3" style={{ color: "#f59e0b" }} />
+              <span className="text-[10px] font-bold uppercase tracking-widest text-foreground">Key Signals</span>
+            </div>
+            <div className="divide-y" style={{ borderColor: "oklch(0.15 0.012 260)" }}>
+              {INTEL_SIGNALS.map(sig => (
+                <div key={sig.id} className="flex items-start gap-2 px-3 py-2" style={{ background: "oklch(0.09 0.008 260)" }}>
+                  <CredibilityDot tier={sig.tier} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[11px] text-foreground leading-snug">{sig.text}</p>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <span className="text-[10px] text-muted-foreground">{sig.source}</span>
+                      <span className="text-[10px] text-muted-foreground">{sig.time}</span>
+                    </div>
+                  </div>
+                  <span
+                    className="text-[9px] px-1 py-0.5 rounded shrink-0"
+                    style={{
+                      background: sig.relevance === "high" ? "oklch(0.55 0.18 50 / 0.2)" : "oklch(0.20 0.01 260)",
+                      color: sig.relevance === "high" ? "#f59e0b" : "oklch(0.50 0.02 260)",
+                      border: `1px solid ${sig.relevance === "high" ? "#f59e0b40" : "oklch(0.22 0.015 260)"}`,
+                    }}
+                  >
+                    {sig.relevance}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Trip-wires */}
+          <div className="rounded-lg overflow-hidden" style={{ border: "1px solid oklch(0.20 0.015 260)" }}>
+            <div className="flex items-center gap-2 px-3 py-1.5" style={{ background: "oklch(0.11 0.01 260)", borderBottom: "1px solid oklch(0.18 0.012 260)" }}>
+              <ShieldAlert className="w-3 h-3" style={{ color: "#f87171" }} />
+              <span className="text-[10px] font-bold uppercase tracking-widest text-foreground">Trip-Wires</span>
+            </div>
+            <div className="divide-y" style={{ borderColor: "oklch(0.15 0.012 260)" }}>
+              {INTEL_TRIPWIRES.map(tw => {
+                const cfg = TRIPWIRE_STATUS_CONFIG[tw.status];
+                return (
+                  <div key={tw.id} className="px-3 py-2" style={{ background: "oklch(0.09 0.008 260)" }}>
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: cfg.dot }} />
+                      <span className="text-[11px] font-semibold text-foreground flex-1">{tw.label}</span>
+                      <span className="text-[9px] px-1.5 py-0.5 rounded font-bold"
+                        style={{ background: cfg.bg, color: cfg.color, border: `1px solid ${cfg.color}40` }}>
+                        {cfg.label}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-muted-foreground leading-snug pl-3.5">{tw.description}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      ) : (
+        /* ── Intel Chat sub-view ── */
+        <div className="flex flex-col flex-1 overflow-hidden">
+          {/* Context strip */}
+          <div
+            className="flex items-center gap-2 px-3 shrink-0"
+            style={{ height: "26px", background: "oklch(0.095 0.009 260)", borderBottom: "1px solid oklch(0.18 0.012 260)" }}
+          >
+            <Target className="w-2.5 h-2.5 shrink-0" style={{ color: "oklch(0.65 0.18 250)" }} />
+            <span className="text-[10px] text-muted-foreground truncate">Context: US\u2013Iran Ceasefire &middot; 4 scenarios &middot; 4 signals &middot; 4 trip-wires</span>
+          </div>
+          {/* Messages */}
+          <div className="flex-1 overflow-y-auto p-3 space-y-3" style={{ minHeight: 0 }}>
+            {chatMessages.length === 0 && (
+              <div className="flex flex-col items-center justify-center h-full gap-3">
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center"
+                  style={{ background: "oklch(0.55 0.18 250 / 0.12)", border: "1px solid oklch(0.55 0.18 250 / 0.25)" }}>
+                  <MessageSquare className="w-5 h-5" style={{ color: "oklch(0.65 0.18 250)" }} />
+                </div>
+                <p className="text-xs text-muted-foreground text-center max-w-[200px]">
+                  Ask STRATEGOS about the active scenario, signals, or trip-wires.
+                </p>
+                <div className="flex flex-col gap-1 w-full">
+                  {QUICK_CHIPS.map((chip, i) => (
+                    <button
+                      key={i}
+                      onClick={() => { setChatInput(chip); }}
+                      className="text-left text-[10px] px-2.5 py-1.5 rounded-lg transition-colors"
+                      style={{ background: "oklch(0.11 0.01 260)", border: "1px solid oklch(0.20 0.015 260)", color: "oklch(0.65 0.03 260)" }}
+                    >
+                      {chip}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {chatMessages.map((msg, i) => (
+              <div key={i} className={cn("flex", msg.role === "user" ? "justify-end" : "justify-start")}>
+                <div
+                  className="max-w-[85%] rounded-xl px-3 py-2 text-[11px] leading-relaxed"
+                  style={{
+                    background: msg.role === "user" ? "oklch(0.55 0.18 250 / 0.2)" : "oklch(0.11 0.01 260)",
+                    border: `1px solid ${msg.role === "user" ? "oklch(0.55 0.18 250 / 0.4)" : "oklch(0.20 0.015 260)"}`,
+                    color: "oklch(0.85 0.03 260)",
+                  }}
+                >
+                  {msg.text}
+                </div>
+              </div>
+            ))}
+            {chatLoading && (
+              <div className="flex justify-start">
+                <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl"
+                  style={{ background: "oklch(0.11 0.01 260)", border: "1px solid oklch(0.20 0.015 260)" }}>
+                  <Loader2 className="w-3 h-3 animate-spin" style={{ color: "oklch(0.65 0.18 250)" }} />
+                  <span className="text-[10px] text-muted-foreground">Analysing...</span>
+                </div>
+              </div>
+            )}
+            <div ref={chatEndRef} />
+          </div>
+          {/* Input */}
+          <div
+            className="flex items-center gap-2 px-3 py-2 shrink-0"
+            style={{ borderTop: "1px solid oklch(0.18 0.012 260)", background: "oklch(0.095 0.009 260)" }}
+          >
+            <input
+              value={chatInput}
+              onChange={e => setChatInput(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } }}
+              placeholder="Ask about this scenario..."
+              className="flex-1 bg-transparent text-[11px] text-foreground placeholder:text-muted-foreground outline-none"
+            />
+            <button
+              onClick={sendChat}
+              disabled={!chatInput.trim() || chatLoading}
+              className="p-1 rounded transition-colors disabled:opacity-40"
+              style={{ color: "oklch(0.65 0.18 250)" }}
+            >
+              <Send className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Social Signals Panel ─────────────────────────────────────────────────────
+type XAccountWithStance = { id: number; username: string; displayName: string | null; position: number; stance: "bullish" | "bearish" | "neutral" | "unknown"; isActive: boolean; createdAt: Date; updatedAt: Date };
+type TweetWithFlag = { id: number; tweetId: string; username: string; displayName?: string | null; profileImageUrl?: string | null; text: string; createdAt: Date | string; likeCount: number; retweetCount: number; replyCount: number; impressionCount: number; mediaUrl?: string | null; tweetUrl: string; fetchedAt: Date | string; isFlagged?: boolean; sourceTier?: string };
+
+function SocialSignalsPanel({
+  activeXAccounts, tweets, tweetsLoading, xLoading,
+}: {
+  activeXAccounts: XAccountWithStance[];
+  tweets: TweetWithFlag[];
+  tweetsLoading: boolean;
+  xLoading: boolean;
+}) {
+  const [highSignalOnly, setHighSignalOnly] = useState(false);
+  const flagMutation = trpc.tweetFlags.setFlag.useMutation();
+  const utils = trpc.useUtils();
+
+  const filteredTweets = highSignalOnly ? tweets.filter(t => t.isFlagged) : tweets;
+
+  return (
+    <div className="flex flex-col h-full">
+      <PanelHeader
+        icon={<XLogo className="w-3.5 h-3.5" />}
+        label="Social Signals"
+        badge={
+          <span className="text-[10px] text-muted-foreground">
+            {activeXAccounts.filter(a => a.isActive).length} feeds
+          </span>
+        }
+      />
+      {/* Filter bar */}
+      <div
+        className="flex items-center gap-1 px-3 shrink-0"
+        style={{ height: "30px", background: "oklch(0.095 0.009 260)", borderBottom: "1px solid oklch(0.18 0.012 260)" }}
+      >
+        <button
+          onClick={() => setHighSignalOnly(false)}
+          className={cn(
+            "text-[10px] px-2 py-0.5 rounded transition-colors",
+            !highSignalOnly ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+          )}
+          style={{
+            background: !highSignalOnly ? "oklch(0.65 0.18 250 / 0.15)" : "transparent",
+            border: `1px solid ${!highSignalOnly ? "oklch(0.65 0.18 250 / 0.4)" : "oklch(0.20 0.015 260)"}`,
+          }}
+        >
+          All
+        </button>
+        <button
+          onClick={() => setHighSignalOnly(true)}
+          className={cn(
+            "flex items-center gap-1 text-[10px] px-2 py-0.5 rounded transition-colors",
+            highSignalOnly ? "text-amber-400" : "text-muted-foreground hover:text-foreground"
+          )}
+          style={{
+            background: highSignalOnly ? "oklch(0.55 0.18 50 / 0.2)" : "transparent",
+            border: `1px solid ${highSignalOnly ? "#f59e0b60" : "oklch(0.20 0.015 260)"}`,
+          }}
+        >
+          <Zap className="w-2.5 h-2.5" />
+          High Signal
+          {tweets.filter(t => t.isFlagged).length > 0 && (
+            <span className="text-[9px] px-1 rounded-full font-bold"
+              style={{ background: "oklch(0.55 0.18 50 / 0.3)", color: "#f59e0b" }}>
+              {tweets.filter(t => t.isFlagged).length}
+            </span>
+          )}
+        </button>
+      </div>
+      <div className="flex-1 overflow-y-auto p-2">
+        {xLoading ? (
+          <div className="flex items-center justify-center h-32 gap-2 text-muted-foreground">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span className="text-xs">Loading feeds...</span>
+          </div>
+        ) : activeXAccounts.length === 0 ? (
+          <div className="flex items-center justify-center h-24 text-muted-foreground text-xs">No X accounts configured.</div>
+        ) : (
+          <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gridAutoRows: "280px" }}>
+            {activeXAccounts.map(account => (
+              <CardShell key={account.id} style={{ height: "280px" }}>
+                <XTimelineCard
+                  account={account}
+                  tweets={filteredTweets}
+                  isLoading={tweetsLoading}
+                  stancePill={<StancePill stance={account.stance ?? "unknown"} />}
+                />
+              </CardShell>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Main Home component ───────────────────────────────────────────────────────
+export default function Home() {  const { data: channels, isLoading: channelsLoading } = trpc.channels.list.useQuery();
   const { data: marketStreams, isLoading: marketsLoading } = trpc.marketStreams.list.useQuery();
   // Live prices and sparklines for the instrument selector strip
   const { data: livePrices } = trpc.marketPrices.live.useQuery(undefined, { refetchInterval: 60 * 1000, staleTime: 30 * 1000 });
@@ -556,6 +1071,33 @@ export default function Home() {
           ))}
         </div>
 
+        {/* User avatar + preferences */}
+        {user && (
+          <div className="flex items-center gap-1 px-2 border-r shrink-0" style={{ borderColor: "oklch(0.20 0.015 260)" }}>
+            <Link href="/preferences">
+              <button
+                className="flex items-center gap-1.5 px-2 py-1 rounded transition-colors hover:bg-white/5"
+                title="Newsletter Preferences"
+              >
+                <div
+                  className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold text-white shrink-0"
+                  style={{ background: "oklch(0.55 0.18 250)" }}
+                >
+                  {(user.name ?? user.email ?? "U")[0].toUpperCase()}
+                </div>
+                <span className="text-[10px] text-muted-foreground hidden sm:block">{user.name ?? user.email}</span>
+              </button>
+            </Link>
+          </div>
+        )}
+
+        {/* STRATEGOS Active badge */}
+        <div className="flex items-center gap-1.5 px-3 border-r shrink-0" style={{ borderColor: "oklch(0.20 0.015 260)" }}>
+          <span className="w-1.5 h-1.5 rounded-full shrink-0 animate-pulse" style={{ background: "oklch(0.65 0.18 250)", boxShadow: "0 0 4px oklch(0.65 0.18 250)" }} />
+          <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "oklch(0.65 0.18 250)" }}>STRATEGOS</span>
+          <span className="text-[9px] text-muted-foreground">Active</span>
+        </div>
+
         {/* Right panel tabs */}
         <div className="flex items-stretch h-full ml-auto border-l shrink-0" style={{ borderColor: "oklch(0.20 0.015 260)" }}>
           {[
@@ -634,7 +1176,7 @@ export default function Home() {
           ) : leftPanel === "news-text" ? (
             /* TEXT HEADLINES */
             <div className="flex flex-col h-full" style={{ background: "oklch(0.09 0.008 260)" }}>
-              <NewsHeadlineFeed />
+              <NewsHeadlineFeed onGoToAnalytics={() => setLeftPanel("analytics")} />
             </div>
           ) : leftPanel === "news-video" ? (
             /* VIDEO GRID */
@@ -665,6 +1207,23 @@ export default function Home() {
                   </button>
                 }
               />
+              {/* Active analysis strip */}
+              <div
+                className="flex items-center gap-2 px-3 shrink-0 overflow-hidden"
+                style={{ height: "28px", background: "oklch(0.065 0.006 260)", borderBottom: "1px solid oklch(0.18 0.012 260)" }}
+              >
+                <span className="w-1.5 h-1.5 rounded-full shrink-0 animate-pulse" style={{ background: "#f59e0b" }} />
+                <span className="text-[10px] font-mono text-muted-foreground truncate flex-1">
+                  Active analysis: US\u2013Iran Ceasefire &nbsp;&middot;&nbsp; Key channels: Al Arabiya, Iran International
+                </span>
+                <button
+                  onClick={() => setLeftPanel("analytics")}
+                  className="flex items-center gap-0.5 text-[9px] shrink-0 transition-colors"
+                  style={{ color: "oklch(0.65 0.18 250)" }}
+                >
+                  View <ChevronRight className="w-2.5 h-2.5" />
+                </button>
+              </div>
               <div className="flex-1 overflow-y-auto p-2 space-y-3">
                 {channelsLoading || marketsLoading ? (
                   <div className="flex items-center justify-center h-32 gap-2 text-muted-foreground">
@@ -715,63 +1274,15 @@ export default function Home() {
             </div>
           ) : leftPanel === "social" ? (
             /* SOCIAL / X FEEDS */
-            <div className="flex flex-col h-full">
-              <PanelHeader
-                icon={<XLogo className="w-3.5 h-3.5" />}
-                label="Social Signals"
-                badge={
-                  <span className="text-[10px] text-muted-foreground">
-                    {activeXAccounts.filter(a => a.isActive).length} feeds
-                  </span>
-                }
-              />
-              <div className="flex-1 overflow-y-auto p-2">
-                {xLoading ? (
-                  <div className="flex items-center justify-center h-32 gap-2 text-muted-foreground">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span className="text-xs">Loading feeds...</span>
-                  </div>
-                ) : activeXAccounts.length === 0 ? (
-                  <div className="flex items-center justify-center h-24 text-muted-foreground text-xs">No X accounts configured.</div>
-                ) : (
-                  <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gridAutoRows: "280px" }}>
-                    {activeXAccounts.map(account => (
-                      <CardShell key={account.id} style={{ height: "420px" }}>
-                        <XTimelineCard account={account} tweets={tweets ?? []} isLoading={tweetsLoading} />
-                      </CardShell>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
+            <SocialSignalsPanel
+              activeXAccounts={activeXAccounts}
+              tweets={tweets ?? []}
+              tweetsLoading={tweetsLoading}
+              xLoading={xLoading}
+            />
           ) : (
-            /* ANALYTICS — Coming Soon */
-            <div className="flex flex-col h-full">
-              <PanelHeader
-                icon={<TrendingUp className="w-3.5 h-3.5" />}
-                label="Analytics"
-              />
-              <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6">
-                <div
-                  className="w-14 h-14 rounded-2xl flex items-center justify-center"
-                  style={{ background: "oklch(0.55 0.18 250 / 0.12)", border: "1px solid oklch(0.55 0.18 250 / 0.25)" }}
-                >
-                  <TrendingUp className="w-7 h-7" style={{ color: "oklch(0.65 0.18 250)" }} />
-                </div>
-                <div className="text-center">
-                  <h3 className="text-sm font-bold text-foreground mb-1">Analytics</h3>
-                  <p className="text-xs text-muted-foreground leading-relaxed max-w-[220px]">
-                    Event trend analysis, conflict heatmaps, and market correlation charts are coming soon.
-                  </p>
-                </div>
-                <span
-                  className="text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full"
-                  style={{ background: "oklch(0.55 0.18 250 / 0.12)", color: "oklch(0.65 0.18 250)", border: "1px solid oklch(0.55 0.18 250 / 0.3)" }}
-                >
-                  Coming Soon
-                </span>
-              </div>
-            </div>
+            /* ANALYTICS — Intelligence Panel */
+            <IntelligencePanel />
           )}
         </div>
 
