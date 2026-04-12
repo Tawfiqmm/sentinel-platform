@@ -62,9 +62,9 @@ function UtcClock() {
   const hhmm = time.toUTCString().slice(17, 22); // HH:MM
   const ss = time.toUTCString().slice(22, 25);   // :SS
   return (
-    <span className="shrink-0" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: "11px", letterSpacing: "0.04em" }}>
-      <span style={{ color: "#c8d6e5" }}>{hhmm}</span>
-      <span style={{ color: "#3d5269" }}>{ss} UTC</span>
+    <span className="shrink-0">
+      <span className="clock-hhmm">{hhmm}</span>
+      <span className="clock-seconds">{ss} UTC</span>
     </span>
   );
 }
@@ -122,11 +122,9 @@ function MarketPriceTicker() {
         return (
           <div key={item.symbol} className="flex items-center shrink-0">
             {/* Divider before each group (except first) */}
-            {idx > 0 && (
-              <div className="w-px mx-3 shrink-0" style={{ height: "14px", background: "#1e2d40" }} />
-            )}
+            {idx > 0 && <div className="ticker-divider" />}
             {/* Three-tier layout: name / price / change */}
-            <div className="flex flex-col" style={{ gap: "0px" }}>
+            <div className="flex flex-col" style={{ gap: "1px" }}>
               <div className="flex items-center gap-1">
                 {/* Market open/closed dot */}
                 <span
@@ -134,10 +132,10 @@ function MarketPriceTicker() {
                   style={{ background: open ? "#34d399" : "#1e2d40", boxShadow: open ? "0 0 3px #34d399" : "none" }}
                   title={open ? "Market open" : "Market closed"}
                 />
-                <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: "9px", color: "#3d5269", textTransform: "uppercase", letterSpacing: "0.06em" }}>{item.label}</span>
+                <span className="ticker-instrument-name">{item.label}</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: "11px", fontWeight: 500, color: "#f0f4f8", lineHeight: 1 }}>{price}</span>
+                <span className="ticker-price">{price}</span>
                 {pct && (
                   <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: "10px", color: dirColor, lineHeight: 1 }}>{pct}</span>
                 )}
@@ -1355,17 +1353,17 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
   }, []);
 
   // ── Viewport height calculation ────────────────────────────────────────────
-  // statusBar(28) + navBar(44) + marketStrip(32) = 104px chrome
-  const CHROME_H = 104;
+  // statusBar(36) + navBar(44) + marketStrip(32) = 112px chrome
+  const CHROME_H = 112;
   // Hide Markets on Analytics tab — full-height Intelligence Panel needs the space
 
   return (
     <div className="flex flex-col" style={{ height: "100dvh", background: "oklch(0.08 0.008 260)", overflow: "hidden" }}>
 
-      {/* ── 1. Status Bar (28px) ─────────────────────────────────────────────── */}
+      {/* ── 1. Status Bar (36px) ─────────────────────────────────────────────── */}
       <div
         className="flex items-center gap-3 px-3 shrink-0"
-        style={{ height: "28px", background: "oklch(0.055 0.005 260)", borderBottom: "1px solid oklch(0.14 0.012 260)" }}
+        style={{ height: "36px", background: "oklch(0.055 0.005 260)", borderBottom: "1px solid oklch(0.14 0.012 260)" }}
       >
         {/* Market price ticker — fills most of the bar */}
         <div className="flex-1 overflow-hidden">

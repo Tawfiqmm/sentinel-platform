@@ -300,4 +300,46 @@
       max-width: 1280px; /* Standard content width */
     }
   }
+
+  /* ── Status Bar: Ticker & Clock ─────────────────────────────────────────── */
+  .ticker-instrument-name {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px !important;
+    font-weight: 400 !important;
+    color: #3d5269 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    line-height: 1.2;
+  }
+
+  .ticker-price {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    color: #f0f4f8 !important;
+    line-height: 1;
+  }
+
+  .ticker-divider {
+    width: 1px;
+    height: 14px;
+    background: #1e2d40;
+    margin: 0 12px;
+    flex-shrink: 0;
+    align-self: center;
+  }
+
+  .clock-hhmm {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: #c8d6e5 !important;
+    letter-spacing: 0.04em;
+  }
+
+  .clock-seconds {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: #3d5269 !important;
+    letter-spacing: 0.04em;
+  }
 }
