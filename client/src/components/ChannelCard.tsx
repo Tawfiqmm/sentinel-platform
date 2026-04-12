@@ -38,7 +38,7 @@ export default function ChannelCard({ channel, isSoloed, soloChannelId, onSolo, 
 
   const handleSolo = () => isSoloed ? onClearSolo() : onSolo(channel.id);
 
-  const embedUrl = `https://www.youtube.com/embed/${channel.videoId}?autoplay=1&mute=${effectiveVolume === 0 ? 1 : 0}&rel=0&modestbranding=1&enablejsapi=1`;
+  const embedUrl = `https://www.youtube.com/embed/${channel.videoId}?autoplay=1&mute=${effectiveVolume === 0 ? 1 : 0}&rel=0&modestbranding=1&enablejsapi=1&controls=0&disablekb=1&fs=0&iv_load_policy=3`;
 
   return (
     <div className={cn(

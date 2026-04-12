@@ -103,7 +103,22 @@ function MarketPriceTicker() {
     );
   }
 
-  if (!data || data.length === 0) return null;
+  if (!data || data.length === 0) {
+    return (
+      <div className="flex items-center gap-2 text-[10px]" style={{ color: "#3d5269" }}>
+        <span>Prices unavailable</span>
+        <button
+          onClick={() => refetch()}
+          className="flex items-center gap-1 px-1.5 py-0.5 rounded transition-colors"
+          style={{ color: "#4a9eff", border: "1px solid rgba(74,158,255,0.3)", fontSize: "9px", fontFamily: "'JetBrains Mono', monospace" }}
+          title="Retry fetching prices"
+        >
+          <RefreshCw className="w-2.5 h-2.5" />
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="flex items-center overflow-x-auto">
@@ -1427,14 +1442,18 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
               key={tab.id}
               onClick={() => setLeftPanel(tab.id)}
               className={cn(
-                "flex items-center gap-1.5 px-3 text-[11px] font-semibold uppercase tracking-widest transition-all border-b-2",
-                leftPanel === tab.id
-                  ? "text-foreground border-primary"
-                  : "text-muted-foreground border-transparent hover:text-foreground"
+                "flex items-center gap-1.5 px-3 text-[12px] uppercase tracking-widest transition-all",
+                leftPanel === tab.id ? "border-b-2" : "border-b-2 border-transparent hover:border-white/10"
               )}
-              style={{ background: leftPanel === tab.id ? "oklch(0.65 0.18 250 / 0.08)" : "transparent", fontFamily: "'Syne', sans-serif" }}
+              style={{
+                background: "transparent",
+                fontFamily: "'Syne', sans-serif",
+                fontWeight: leftPanel === tab.id ? 500 : 400,
+                color: leftPanel === tab.id ? "#4a9eff" : "#7a95b0",
+                borderBottomColor: leftPanel === tab.id ? "#4a9eff" : undefined,
+              }}
             >
-              <span className={leftPanel === tab.id ? "text-primary" : "text-muted-foreground"}>{tab.icon}</span>
+              <span style={{ color: leftPanel === tab.id ? "#4a9eff" : "#7a95b0" }}>{tab.icon}</span>
               {tab.label}
             </button>
           ))}
@@ -1462,7 +1481,7 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
 
         {/* STRATEGOS Active badge */}
         <div className="flex items-center gap-1.5 px-3 border-r shrink-0" style={{ borderColor: "oklch(0.20 0.015 260)" }}>
-          <span className="w-1.5 h-1.5 rounded-full shrink-0 strategos-dot" style={{ background: "#34d399", boxShadow: "0 0 6px #34d39980" }} />
+          <span className="strategos-dot shrink-0" style={{ width: "5px", height: "5px", borderRadius: "50%", background: "#34d399", display: "inline-block", boxShadow: "0 0 4px #34d39980" }} />
           <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#34d399", fontFamily: "'Syne', sans-serif" }}>STRATEGOS</span>
           <span className="text-[9px]" style={{ color: "oklch(0.40 0.02 260)" }}>Active</span>
         </div>
@@ -1477,14 +1496,20 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
               key={String(tab.id)}
               onClick={() => setMapExpanded(tab.id)}
               className={cn(
-                "flex items-center gap-1.5 px-3 text-[11px] font-semibold uppercase tracking-widest transition-all border-b-2",
+                "flex items-center gap-1.5 px-3 text-[12px] uppercase tracking-widest transition-all",
                 mapExpanded === tab.id
-                  ? "text-foreground border-primary"
-                  : "text-muted-foreground border-transparent hover:text-foreground"
+                  ? "border-b-2"
+                  : "border-b-2 border-transparent hover:border-white/10"
               )}
-              style={{ background: mapExpanded === tab.id ? "oklch(0.65 0.18 250 / 0.08)" : "transparent", fontFamily: "'Syne', sans-serif" }}
+              style={{
+                background: "transparent",
+                fontFamily: "'Syne', sans-serif",
+                fontWeight: mapExpanded === tab.id ? 500 : 400,
+                color: mapExpanded === tab.id ? "#4a9eff" : "#7a95b0",
+                borderBottomColor: mapExpanded === tab.id ? "#4a9eff" : undefined,
+              }}
             >
-              <span className={mapExpanded === tab.id ? "text-primary" : "text-muted-foreground"}>{tab.icon}</span>
+              <span style={{ color: mapExpanded === tab.id ? "#4a9eff" : "#7a95b0" }}>{tab.icon}</span>
               {tab.label}
             </button>
           ))}
@@ -1581,7 +1606,7 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
                 className="flex items-center gap-2 px-3 shrink-0 overflow-hidden"
                 style={{ height: "28px", background: "oklch(0.065 0.006 260)", borderBottom: "1px solid oklch(0.18 0.012 260)" }}
               >
-                <span className="w-1.5 h-1.5 rounded-full shrink-0 animate-pulse" style={{ background: "#f59e0b" }} />
+                <span className="w-1.5 h-1.5 rounded-full shrink-0 animate-pulse" style={{ background: "#4a9eff" }} />
                 <span className="text-[10px] font-mono text-muted-foreground truncate flex-1">
                   Active analysis: US\u2013Iran Ceasefire &nbsp;&middot;&nbsp; Key channels: Al Arabiya, Iran International
                 </span>

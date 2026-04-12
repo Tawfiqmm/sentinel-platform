@@ -132,7 +132,7 @@ export default function MarketCard({ stream }: MarketCardProps) {
     if (el?.requestFullscreen) el.requestFullscreen();
   }, [isYoutube]);
 
-  const ytEmbedUrl = `https://www.youtube.com/embed/${stream.symbol}?autoplay=1&mute=${isMuted ? 1 : 0}&rel=0&modestbranding=1`;
+  const ytEmbedUrl = `https://www.youtube.com/embed/${stream.symbol}?autoplay=1&mute=${isMuted ? 1 : 0}&rel=0&modestbranding=1&controls=0&disablekb=1&fs=0&iv_load_policy=3`;
   const containerId = `tv_widget_${stream.id}`;
 
   return (
