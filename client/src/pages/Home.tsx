@@ -758,11 +758,11 @@ function IntelligencePanel() {
              INTELLIGENCE PANEL — 3-column layout
              Left: Scenarios | Centre: Signals/Metrics | Right: Trip-wires/Markets
         ─────────────────────────────────────────────────────────────────────── */
-        <div className="flex-1 overflow-y-auto" style={{ minHeight: 0 }}>
-          <div className="grid grid-cols-3 gap-0 h-full" style={{ minHeight: "100%" }}>
+        <div className="flex-1 overflow-hidden" style={{ minHeight: 0 }}>
+          <div className="grid grid-cols-3 gap-0" style={{ height: "100%" }}>
 
             {/* ─── LEFT COLUMN: What happens next? ───────────────────────────────────────── */}
-            <div className="overflow-y-auto p-2 space-y-3" style={{ borderRight: "1px solid #1e2d40" }}>
+            <div className="overflow-y-auto p-2 space-y-3" style={{ borderRight: "1px solid #1e2d40", height: "100%" }}>
 
               <p className="text-[9px] font-bold uppercase tracking-widest" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>What happens next?</p>
 
@@ -880,7 +880,7 @@ function IntelligencePanel() {
             </div>{/* end LEFT column */}
 
             {/* ─── CENTRE COLUMN: What does the signal layer show? ────────────────────── */}
-            <div className="overflow-y-auto p-2 space-y-3" style={{ borderRight: "1px solid #1e2d40" }}>
+            <div className="overflow-y-auto p-2 space-y-3" style={{ borderRight: "1px solid #1e2d40", height: "100%" }}>
 
               <p className="text-[9px] font-bold uppercase tracking-widest" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>What does the signal layer show?</p>
 
@@ -938,7 +938,7 @@ function IntelligencePanel() {
             </div>{/* end CENTRE column */}
 
             {/* ─── RIGHT COLUMN: What should I do? ───────────────────────────────────────── */}
-            <div className="overflow-y-auto p-2 space-y-3">
+            <div className="overflow-y-auto p-2 space-y-3" style={{ height: "100%" }}>
 
               <p className="text-[9px] font-bold uppercase tracking-widest" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>What should I do?</p>
 

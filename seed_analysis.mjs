@@ -23,7 +23,7 @@ const payload = {
       probability_range_high: 52,
       window: "30 days",
       is_base: true,
-      market_implication: "Crude $88-95 → · Gold elevated ↑ · Energy hedge maintained",
+      market_implication: "Crude $88-95 ↔ · Gold ↑ · Energy hedge on",
       plot_type: "CYCLES",
       phase: "GPT_DOMINANT"
     },
