@@ -59,9 +59,12 @@ function UtcClock() {
     const id = setInterval(() => setTime(new Date()), 1000);
     return () => clearInterval(id);
   }, []);
+  const hhmm = time.toUTCString().slice(17, 22); // HH:MM
+  const ss = time.toUTCString().slice(22, 25);   // :SS
   return (
-    <span className="text-[10px] font-mono text-muted-foreground shrink-0">
-      {time.toUTCString().slice(17, 25)} UTC
+    <span className="shrink-0" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: "11px", letterSpacing: "0.04em" }}>
+      <span style={{ color: "#c8d6e5" }}>{hhmm}</span>
+      <span style={{ color: "#3d5269" }}>{ss} UTC</span>
     </span>
   );
 }
@@ -103,14 +106,11 @@ function MarketPriceTicker() {
   if (!data || data.length === 0) return null;
 
   return (
-    <div className="flex items-center gap-3 overflow-x-auto">
-      {data.map(item => {
+    <div className="flex items-center overflow-x-auto">
+      {data.map((item, idx) => {
         const isUp = (item.changePercent ?? 0) >= 0;
         const dirColor = isUp ? "#34d399" : "#f87171";
         const pct = item.changePercent != null ? `${isUp ? "+" : ""}${item.changePercent.toFixed(2)}%` : null;
-        const absChange = item.change != null
-          ? `${isUp ? "+" : ""}${item.label === "EUR/USD" ? item.change.toFixed(4) : item.change >= 100 ? item.change.toFixed(0) : item.change.toFixed(2)}`
-          : null;
         const price = item.price != null
           ? item.price >= 10000
             ? item.price.toLocaleString("en-US", { maximumFractionDigits: 0 })
@@ -120,26 +120,38 @@ function MarketPriceTicker() {
           : "—";
         const open = isMarketOpen(item.symbol);
         return (
-          <div key={item.symbol} className="flex items-center gap-1 shrink-0">
-            {/* Open/closed dot */}
-            <span
-              className="w-1.5 h-1.5 rounded-full shrink-0"
-              style={{ background: open ? "#34d399" : "oklch(0.40 0.01 260)", boxShadow: open ? "0 0 4px #34d399" : "none" }}
-              title={open ? "Market open" : "Market closed"}
-            />
-            <span className="text-[10px] text-muted-foreground font-medium">{item.label}</span>
-            <span className="text-[10px] font-bold text-foreground">{price}</span>
-            {absChange && pct && (
-              <span className="text-[10px] font-medium" style={{ color: dirColor }}>
-                {absChange} ({pct})
-              </span>
+          <div key={item.symbol} className="flex items-center shrink-0">
+            {/* Divider before each group (except first) */}
+            {idx > 0 && (
+              <div className="w-px mx-3 shrink-0" style={{ height: "14px", background: "#1e2d40" }} />
             )}
+            {/* Three-tier layout: name / price / change */}
+            <div className="flex flex-col" style={{ gap: "0px" }}>
+              <div className="flex items-center gap-1">
+                {/* Market open/closed dot */}
+                <span
+                  className="w-1 h-1 rounded-full shrink-0"
+                  style={{ background: open ? "#34d399" : "#1e2d40", boxShadow: open ? "0 0 3px #34d399" : "none" }}
+                  title={open ? "Market open" : "Market closed"}
+                />
+                <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: "9px", color: "#3d5269", textTransform: "uppercase", letterSpacing: "0.06em" }}>{item.label}</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: "11px", fontWeight: 500, color: "#f0f4f8", lineHeight: 1 }}>{price}</span>
+                {pct && (
+                  <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: "10px", color: dirColor, lineHeight: 1 }}>{pct}</span>
+                )}
+              </div>
+            </div>
           </div>
         );
       })}
       <button
         onClick={() => refetch()}
-        className="p-0.5 rounded text-muted-foreground hover:text-foreground transition-colors shrink-0"
+        className="ml-2 p-0.5 rounded shrink-0 transition-colors"
+        style={{ color: "#3d5269" }}
+        onMouseEnter={e => (e.currentTarget.style.color = "#c8d6e5")}
+        onMouseLeave={e => (e.currentTarget.style.color = "#3d5269")}
         title="Refresh prices"
       >
         <RefreshCw className="w-2.5 h-2.5" />
@@ -1359,19 +1371,19 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
         <div className="flex-1 overflow-hidden">
           <MarketPriceTicker />
         </div>
-        {/* Conflict event count */}
-        {conflictEventCount > 0 && (
-          <>
-            <div className="w-px h-3 shrink-0" style={{ background: "oklch(0.20 0.015 260)" }} />
-            <div className="flex items-center gap-1 shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: "#ff3b30", boxShadow: "0 0 4px #ff3b30" }} />
-              <span className="font-mono" style={{ fontSize: "10px", color: "oklch(0.55 0.02 260)" }}>
-                <span style={{ color: "#ff3b30", fontWeight: 700 }}>{conflictEventCount}</span>
-                <span style={{ color: "oklch(0.38 0.015 260)" }}> events</span>
-              </span>
-            </div>
-          </>
-        )}
+        {/* Conflict event count — always show placeholder, number when available */}
+        <div className="w-px mx-1 shrink-0" style={{ height: "14px", background: "#1e2d40" }} />
+        <div className="flex items-center gap-1 shrink-0">
+          {conflictEventCount > 0 ? (
+            <span className="w-1 h-1 rounded-full shrink-0" style={{ background: "#ff3b30", boxShadow: "0 0 3px #ff3b30" }} />
+          ) : null}
+          <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: "9px", color: "#3d5269", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+            {conflictEventCount > 0
+              ? <><span style={{ color: "#ff3b30", fontWeight: 700, fontSize: "11px" }}>{conflictEventCount}</span>{" CONFLICT EVENTS · ACLED"}</>
+              : "— CONFLICT EVENTS · ACLED"
+            }
+          </span>
+        </div>
         {/* UTC clock */}
         <div className="w-px h-3 shrink-0" style={{ background: "oklch(0.20 0.015 260)" }} />
         <UtcClock />

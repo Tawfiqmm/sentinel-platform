@@ -570,17 +570,21 @@ export const appRouter = router({
       const results = await Promise.allSettled(
         symbols.map(async ({ symbol, label, unit }) => {
           const data = await callDataApi("YahooFinance/get_stock_chart", {
-            query: { symbol, interval: "1m", range: "1d", includeAdjustedClose: false },
-          }) as { chart?: { result?: Array<{ meta?: { regularMarketPrice?: number; regularMarketChangePercent?: number; regularMarketChange?: number; currency?: string } }> } };
+            query: { symbol, interval: "1m", range: "1d" },
+          }) as { chart?: { result?: Array<{ meta?: { regularMarketPrice?: number; regularMarketChangePercent?: number; regularMarketChange?: number; currency?: string; previousClose?: number } }> } };
           const meta = data?.chart?.result?.[0]?.meta;
+          const price = meta?.regularMarketPrice ?? null;
+          const prevClose = (meta as { previousClose?: number })?.previousClose ?? null;
+          const change = (price !== null && prevClose !== null) ? price - prevClose : null;
+          const changePercent = (change !== null && prevClose !== null && prevClose !== 0) ? (change / prevClose) * 100 : null;
           return {
             symbol,
             label,
             unit,
-            price: meta?.regularMarketPrice ?? null,
-            change: meta?.regularMarketChange ?? null,
-            changePercent: meta?.regularMarketChangePercent ?? null,
-            currency: meta?.currency ?? "USD",
+            price,
+            change,
+            changePercent,
+            currency: (meta as { currency?: string })?.currency ?? "USD",
           };
         })
       );
@@ -597,7 +601,7 @@ export const appRouter = router({
         const results = await Promise.allSettled(
           input.symbols.map(async (symbol) => {
             const data = await callDataApi("YahooFinance/get_stock_chart", {
-              query: { symbol, interval: "5m", range: "1d", includeAdjustedClose: false },
+              query: { symbol, interval: "5m", range: "1d" },
             }) as { chart?: { result?: Array<{ timestamp?: number[]; indicators?: { quote?: Array<{ close?: (number | null)[] }> }; meta?: { regularMarketPrice?: number } }> } };
             const result = data?.chart?.result?.[0];
             const timestamps = result?.timestamp ?? [];

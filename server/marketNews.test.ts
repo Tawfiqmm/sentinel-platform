@@ -54,13 +54,13 @@ describe("marketPrices.live", () => {
   });
 
   it("returns price data for all 5 symbols when API succeeds", async () => {
+    // previousClose = 84.19, price = 85.42 => changePercent = (85.42-84.19)/84.19 * 100 ≈ 1.4611
     mockCallDataApi.mockResolvedValue({
       chart: {
         result: [{
           meta: {
             regularMarketPrice: 85.42,
-            regularMarketChange: 1.23,
-            regularMarketChangePercent: 1.46,
+            previousClose: 84.19,
             currency: "USD",
           },
         }],
@@ -73,12 +73,12 @@ describe("marketPrices.live", () => {
     expect(result).toHaveLength(5);
     expect(result[0].label).toBe("Oil");
     expect(result[0].price).toBe(85.42);
-    expect(result[0].changePercent).toBe(1.46);
+    expect(result[0].changePercent).toBeCloseTo(1.4611, 2);
   });
 
   it("returns null price for a symbol when API fails", async () => {
     mockCallDataApi
-      .mockResolvedValueOnce({ chart: { result: [{ meta: { regularMarketPrice: 85.42, regularMarketChange: 1.23, regularMarketChangePercent: 1.46, currency: "USD" } }] } })
+      .mockResolvedValueOnce({ chart: { result: [{ meta: { regularMarketPrice: 85.42, previousClose: 84.19, currency: "USD" } }] } })
       .mockRejectedValue(new Error("API error"));
 
     const caller = appRouter.createCaller(makeCtx());
@@ -90,7 +90,7 @@ describe("marketPrices.live", () => {
   });
 
   it("returns all 5 symbols with correct labels", async () => {
-    mockCallDataApi.mockResolvedValue({ chart: { result: [{ meta: { regularMarketPrice: 100, regularMarketChange: 0, regularMarketChangePercent: 0, currency: "USD" } }] } });
+    mockCallDataApi.mockResolvedValue({ chart: { result: [{ meta: { regularMarketPrice: 100, previousClose: 100, currency: "USD" } }] } });
 
     const caller = appRouter.createCaller(makeCtx());
     const result = await caller.marketPrices.live();
@@ -104,7 +104,7 @@ describe("marketPrices.live", () => {
   });
 
   it("is publicly accessible without authentication", async () => {
-    mockCallDataApi.mockResolvedValue({ chart: { result: [{ meta: { regularMarketPrice: 100, regularMarketChange: 0, regularMarketChangePercent: 0 } }] } });
+    mockCallDataApi.mockResolvedValue({ chart: { result: [{ meta: { regularMarketPrice: 100, previousClose: 100 } }] } });
     const caller = appRouter.createCaller(makeCtx()); // no user
     await expect(caller.marketPrices.live()).resolves.toBeDefined();
   });
