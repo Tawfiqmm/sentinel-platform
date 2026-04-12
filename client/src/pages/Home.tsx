@@ -770,20 +770,20 @@ function IntelligencePanel() {
               {scenarios.map(s => {
                 const col = scenarioColor(s.id);
                 return (
-                  <div key={s.id} className="rounded" style={{ border: `1px solid ${col}33`, background: `${col}08` }}>
-                    {/* Header row */}
+                  <div key={s.id} className="rounded" style={{ border: `1px solid ${col}33`, background: `${col}08`, marginBottom: "16px", paddingBottom: "0", borderBottom: `0.5px solid #1e2d40` }}>
+                    {/* Header row: letter + name left, 28px probability right */}
                     <div className="flex items-center gap-1 px-2 pt-2 pb-1">
                       <span className="text-[10px] font-bold shrink-0" style={{ color: col }}>{s.id}</span>
                       <span className="text-[10px] font-semibold flex-1 leading-tight" style={{ color: col }}>{s.name}</span>
-                      <span className="text-[12px] font-bold shrink-0" style={{ color: col }}>{s.probability}%</span>
+                      {/* 28px JetBrains Mono probability number per spec */}
+                      <span style={{ fontSize: "28px", fontFamily: "'JetBrains Mono', monospace", fontWeight: 500, color: col, lineHeight: 1 }}>{s.probability}%</span>
                     </div>
-                    {/* Probability range */}
+                    {/* Probability range + bar */}
                     <div className="px-2 pb-1">
                       <span className="text-[9px]" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>
                         Range: {s.probability_range_low}–{s.probability_range_high}%
                       </span>
                     </div>
-                    {/* Probability bar */}
                     <div className="px-2 pb-1.5">
                       <div className="w-full rounded-full" style={{ height: "3px", background: "#1e2d40" }}>
                         <div className="rounded-full h-full" style={{ width: `${s.probability}%`, background: col }} />
@@ -793,9 +793,23 @@ function IntelligencePanel() {
                     <div className="px-2 pb-1.5">
                       <p className="text-[9px] leading-snug" style={{ color: "#c8d6e5" }}>{s.driver}</p>
                     </div>
-                    {/* Market implication box INSIDE the scenario block */}
-                    <div className="mx-2 mb-2 px-2 py-1.5 rounded" style={{ borderLeft: `2px solid ${col}`, background: `${col}12` }}>
-                      <p className="text-[9px] leading-snug" style={{ color: "#c8d6e5", fontFamily: "'JetBrains Mono', monospace" }}>{s.market_implication}</p>
+                    {/* Market implication — 3-row structured table per spec */}
+                    <div className="mx-2 mb-2 rounded" style={{ borderLeft: `2px solid ${col}`, background: "#07090d" }}>
+                      {s.market_implication.split(" · ").map((item, idx) => {
+                        const parts = item.split(" ");
+                        const arrow = parts.find(p => ["↑","↓","↔","→","←","↗","↘"].includes(p)) ?? "";
+                        const arrowIdx = parts.indexOf(arrow);
+                        const asset = arrowIdx > 0 ? parts.slice(0, arrowIdx).join(" ") : parts[0];
+                        const target = arrowIdx >= 0 ? parts.slice(arrowIdx + 1).join(" ") : parts.slice(1).join(" ");
+                        const arrowColor = arrow === "↑" || arrow === "↗" ? "#34d399" : arrow === "↓" || arrow === "↘" ? "#f87171" : "#f59e0b";
+                        return (
+                          <div key={idx} className="flex items-center justify-between px-2 py-1" style={{ borderBottom: idx < s.market_implication.split(" · ").length - 1 ? "0.5px solid #1e2d4066" : "none" }}>
+                            <span className="text-[9px]" style={{ color: "#c8d6e5", fontFamily: "'JetBrains Mono', monospace" }}>{asset}</span>
+                            <span className="text-[11px] font-bold" style={{ color: arrowColor }}>{arrow || "→"}</span>
+                            <span className="text-[9px]" style={{ color: "#c8d6e5", fontFamily: "'JetBrains Mono', monospace" }}>{target}</span>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 );
@@ -811,8 +825,12 @@ function IntelligencePanel() {
                   {actorCredibility.map((actor, i) => (
                     <div key={i} className="flex items-center gap-1.5">
                       <span className="text-[9px] shrink-0" style={{ color: "#c8d6e5", width: "72px", fontFamily: "'JetBrains Mono', monospace" }}>{actor.name}</span>
-                      <div className="flex-1" style={{ height: "4px", background: "#1e2d40", borderRadius: "2px" }}>
+                      {/* Track with 0.5px hairline tick marks at 25/50/75% */}
+                      <div className="flex-1 relative" style={{ height: "4px", background: "#1e2d40", borderRadius: "2px" }}>
                         <div style={{ width: `${actor.credibility}%`, height: "100%", background: actorBarColor(actor.color), borderRadius: "2px" }} />
+                        {[25, 50, 75].map(tick => (
+                          <div key={tick} style={{ position: "absolute", left: `${tick}%`, top: 0, bottom: 0, width: "0.5px", background: "#3d5269", pointerEvents: "none" }} />
+                        ))}
                       </div>
                       <span className="text-[9px] shrink-0" style={{ color: actorBarColor(actor.color), fontFamily: "'JetBrains Mono', monospace", width: "28px", textAlign: "right" }}>{actor.credibility}%</span>
                     </div>
@@ -830,14 +848,15 @@ function IntelligencePanel() {
                   {assumptions.map((a, i) => {
                     const badge = assumptionBadge(a.status);
                     return (
+                      /* Badge LEFT per spec: severity before text so analyst reads severity first */
                       <div key={i} className="flex items-start gap-1.5">
-                        <p className="text-[9px] flex-1 leading-snug" style={{ color: "#c8d6e5" }}>{a.text}</p>
                         <span
                           className="text-[8px] font-bold px-1 py-0.5 rounded shrink-0"
-                          style={{ background: badge.bg, color: badge.color, border: `1px solid ${badge.border}` }}
+                          style={{ background: badge.bg, color: badge.color, border: `1px solid ${badge.border}`, width: "58px", textAlign: "center", marginTop: "1px" }}
                         >
                           {a.status}
                         </span>
+                        <p className="text-[9px] flex-1 leading-snug" style={{ color: "#c8d6e5" }}>{a.text}</p>
                       </div>
                     );
                   })}
@@ -911,22 +930,34 @@ function IntelligencePanel() {
               <div>
                 <p className="text-[9px] font-bold uppercase tracking-widest mb-2" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>Signal intelligence</p>
                 <div className="space-y-1.5">
-                  {signals.map((sig, i) => (
-                    <div key={i} className="flex items-start gap-1.5">
-                      <div className="w-2 h-2 rounded-full shrink-0 mt-0.5" style={{ background: signalDotColor(sig.dot_color) }} />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[9px] leading-snug" style={{ color: "#c8d6e5" }}>{sig.text}</p>
-                        <p className="text-[8px] mt-0.5" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>
-                          {sig.tag} · {sig.source} · {sig.weight_label}
-                        </p>
+                  {signals.map((sig, i) => {
+                    /* weight_label micro-pill in semantic colour */
+                    const wColor = sig.weight === "HIGH" ? "#34d399" : sig.weight === "LOW" ? "#f87171" : "#f59e0b";
+                    return (
+                      <div key={i} className="flex items-start gap-1.5">
+                        <div className="w-2 h-2 rounded-full shrink-0 mt-0.5" style={{ background: signalDotColor(sig.dot_color) }} />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[9px] leading-snug" style={{ color: "#c8d6e5" }}>{sig.text}</p>
+                          <div className="flex items-center gap-1 mt-0.5">
+                            <span className="text-[8px]" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>{sig.tag} · {sig.source}</span>
+                            {/* Weight micro-pill */}
+                            <span className="text-[7px] font-bold px-1 py-0 rounded" style={{ background: `${wColor}22`, color: wColor, border: `1px solid ${wColor}44`, fontFamily: "'JetBrains Mono', monospace" }}>
+                              {sig.weight_label}
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Source bias bar */}
-              <div className="rounded p-2" style={{ background: "#0c1117", border: "1px solid #1e2d40" }}>
+              {/* Source bias bar — amber warning state when pro-narrative >= 60% */}
+              <div className="rounded p-2" style={{
+                background: sourceBias.pro_narrative >= 60 ? "rgba(245,158,11,0.06)" : "#0c1117",
+                border: sourceBias.pro_narrative >= 60 ? "1px solid rgba(245,158,11,0.4)" : "1px solid #1e2d40",
+                borderLeft: sourceBias.pro_narrative >= 60 ? "3px solid #f59e0b" : "1px solid #1e2d40",
+              }}>
                 <p className="text-[9px] font-bold uppercase tracking-widest mb-2" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>Source bias</p>
                 <SourceBiasBar
                   pro={sourceBias.pro_narrative}
@@ -947,20 +978,27 @@ function IntelligencePanel() {
                 {tripwires.map((tw, i) => {
                   const style = tripwireStyle(tw.severity);
                   return (
-                    <div key={i} className="rounded px-2 py-2" style={{ borderLeft: `3px solid ${style.border}`, background: style.bg, border: `1px solid ${style.border}44` }}>
-                      <div className="flex items-center gap-1.5 mb-1">
-                        <span className="text-[8px] font-bold uppercase tracking-widest shrink-0" style={{ color: style.text, fontFamily: "'JetBrains Mono', monospace" }}>{tw.severity}</span>
+                    <div key={i} className="rounded" style={{ borderLeft: `3px solid ${style.border}`, background: style.bg, border: `1px solid ${style.border}44`, overflow: "hidden" }}>
+                      {/* Severity + title */}
+                      <div className="px-2 pt-2 pb-1.5">
+                        <span className="text-[8px] font-bold uppercase tracking-widest" style={{ color: style.text, fontFamily: "'JetBrains Mono', monospace" }}>{tw.severity}</span>
+                        <p className="text-[10px] font-semibold mt-0.5" style={{ color: style.text }}>{tw.title}</p>
                       </div>
-                      <p className="text-[10px] font-semibold mb-1" style={{ color: style.text }}>{tw.title}</p>
-                      <p className="text-[9px] leading-snug mb-1" style={{ color: "#c8d6e5" }}>
-                        <span className="font-bold" style={{ color: "#7a95b0" }}>Condition: </span>{tw.condition}
-                      </p>
-                      <p className="text-[9px] leading-snug mb-1" style={{ color: "#c8d6e5", fontFamily: "'JetBrains Mono', monospace" }}>
-                        <span className="font-bold" style={{ color: "#7a95b0" }}>If triggered: </span>{tw.probability_update}
-                      </p>
-                      <p className="text-[9px] leading-snug" style={{ color: "#c8d6e5" }}>
-                        <span className="font-bold" style={{ color: "#7a95b0" }}>Action: </span>{tw.analyst_action}
-                      </p>
+                      {/* Condition zone — 0.5px top divider */}
+                      <div className="px-2 py-1.5" style={{ borderTop: "0.5px solid #1e2d40" }}>
+                        <span className="text-[8px] font-bold uppercase tracking-widest" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>Condition</span>
+                        <p className="text-[9px] leading-snug mt-0.5" style={{ color: "#c8d6e5" }}>{tw.condition}</p>
+                      </div>
+                      {/* If triggered zone — 0.5px top divider */}
+                      <div className="px-2 py-1.5" style={{ borderTop: "0.5px solid #1e2d40" }}>
+                        <span className="text-[8px] font-bold uppercase tracking-widest" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>If Triggered</span>
+                        <p className="text-[9px] leading-snug mt-0.5" style={{ color: "#c8d6e5", fontFamily: "'JetBrains Mono', monospace" }}>{tw.probability_update}</p>
+                      </div>
+                      {/* Action zone — 0.5px top divider, bolder label */}
+                      <div className="px-2 py-1.5" style={{ borderTop: "0.5px solid #1e2d40", background: "rgba(255,255,255,0.02)" }}>
+                        <span className="text-[8px] font-bold uppercase tracking-widest" style={{ color: style.text, fontFamily: "'JetBrains Mono', monospace" }}>Action</span>
+                        <p className="text-[9px] leading-snug mt-0.5 font-medium" style={{ color: "#f0f4f8" }}>{tw.analyst_action}</p>
+                      </div>
                     </div>
                   );
                 })}

@@ -440,3 +440,15 @@
 - [ ] Instrument selector: 3 lines per button — name 10px Syne 400 top · price 10px JetBrains Mono 500 middle · change 9px semantic colour bottom. Active: 2px blue underline text-primary. Inactive: text-muted. Hover: text-secondary
 - [ ] Timeframe buttons 10px JetBrains Mono · #3d5269 rest · #f0f4f8 active · 2px blue underline active
 - [ ] MARKETS header: same as CONFLICT MAP header
+
+## Priority Visual Hierarchy Fixes (pasted_content_3)
+
+- [ ] Probability number: 28px JetBrains Mono 500 in scenario colour (currently ~16-18px)
+- [ ] Market implication box: 3-row flex column (Asset | Arrow | Target), background #07090d, border-left 2px scenario colour
+- [ ] Scenario block spacing: margin-bottom 16px, padding-bottom 16px, border-bottom 0.5px #1e2d40
+- [ ] FRAGILE/MEDIUM/SOLID badge: move to LEFT of assumption text, fixed 58px width, text flex-grow 1
+- [ ] Base body font-size: confirm 12px applied everywhere (signal list, scenario narrative, tweet cards)
+- [ ] Signal weight label (MEDIUM/HIGH/LOW): render as micro-pill in semantic colour, not plain text
+- [ ] Trip-wire card internal zones: add 0.5px dividers between Condition / If Triggered / Action; ACTION label bolder
+- [ ] Actor credibility track: add 0.5px hairline tick marks at 25/50/75% positions
+- [ ] Source bias warning state: amber left border + amber background tint when pro-narrative >= 60%
