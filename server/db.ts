@@ -10,6 +10,7 @@ import {
   conflictEvents, InsertConflictEvent,
   flaggedHeadlines, InsertFlaggedHeadline,
   newsletterSubscriptions, InsertNewsletterSubscription,
+  strategosAnalyses, InsertStrategosAnalysis,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
@@ -338,4 +339,38 @@ export async function updateUserRole(userId: number, role: "user" | "admin") {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   await db.update(users).set({ role }).where(eq(users.id, userId));
+}
+
+// ─── STRATEGOS Analyses helpers ────────────────────────────────────────────────
+
+export async function getActiveStrategosAnalysis() {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(strategosAnalyses)
+    .where(eq(strategosAnalyses.isActive, true))
+    .orderBy(desc(strategosAnalyses.createdAt))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function getAllStrategosAnalyses() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(strategosAnalyses).orderBy(desc(strategosAnalyses.createdAt));
+}
+
+export async function insertStrategosAnalysis(data: InsertStrategosAnalysis) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.insert(strategosAnalyses).values(data);
+}
+
+export async function setStrategosAnalysisActive(id: number, isActive: boolean) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  // Deactivate all first, then activate the selected one
+  if (isActive) {
+    await db.update(strategosAnalyses).set({ isActive: false });
+  }
+  await db.update(strategosAnalyses).set({ isActive }).where(eq(strategosAnalyses.id, id));
 }

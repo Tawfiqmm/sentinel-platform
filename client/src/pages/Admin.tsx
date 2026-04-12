@@ -434,10 +434,10 @@ function XAccountsTab() {
   });
 
   const stanceOptions = [
-    { value: "bullish", label: "Bullish", color: "oklch(0.65 0.18 160)" },
-    { value: "bearish", label: "Bearish", color: "oklch(0.65 0.18 25)" },
-    { value: "neutral", label: "Neutral", color: "oklch(0.65 0.05 260)" },
-    { value: "unknown", label: "Unknown", color: "oklch(0.45 0.02 260)" },
+    { value: "neutral", label: "Neutral", color: "#7a95b0" },
+    { value: "institutional", label: "Institutional", color: "#4a9eff" },
+    { value: "pro-narrative", label: "Pro-Narrative", color: "#ffb340" },
+    { value: "official", label: "Official", color: "#34d399" },
   ];
 
   const startEdit = (a: XAccount) => {
@@ -558,12 +558,12 @@ function XAccountsTab() {
                   <div className="flex items-center gap-1 shrink-0">
                     {/* Stance selector */}
                     <select
-                      value={(a as XAccount & { stance?: string }).stance ?? "unknown"}
-                      onChange={e => setStance.mutate({ id: a.id, stance: e.target.value as "bullish" | "bearish" | "neutral" | "unknown" })}
+                      value={(a as XAccount & { stance?: string }).stance ?? "neutral"}
+                      onChange={e => setStance.mutate({ id: a.id, stance: e.target.value as "neutral" | "institutional" | "pro-narrative" | "official" })}
                       className="text-[10px] rounded px-1.5 py-1 border-0 outline-none cursor-pointer"
                       style={{
                         background: "oklch(0.13 0.012 260)",
-                        color: stanceOptions.find(s => s.value === ((a as XAccount & { stance?: string }).stance ?? "unknown"))?.color ?? "oklch(0.45 0.02 260)",
+                        color: stanceOptions.find(s => s.value === ((a as XAccount & { stance?: string }).stance ?? "neutral"))?.color ?? "#7a95b0",
                         border: "1px solid oklch(0.22 0.015 260)",
                       }}
                     >

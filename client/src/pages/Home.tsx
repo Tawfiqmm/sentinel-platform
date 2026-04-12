@@ -513,309 +513,628 @@ function StancePill({ stance }: { stance: string }) {
 }
 
 // ─── Intelligence Panel (Analytics tab) ─────────────────────────────────────────────────
-const INTEL_SCENARIOS = [
-  {
-    id: 1, label: "Ceasefire holds (30 days)",
-    probability: 28, direction: "neutral" as const,
-    rationale: "Diplomatic back-channels active; Qatar mediating. Fragile given domestic political pressures on both sides.",
-    triggers: ["UN SC resolution passes", "Prisoner exchange confirmed"],
-  },
-  {
-    id: 2, label: "Escalation to direct strikes",
-    probability: 42, direction: "bearish" as const,
-    rationale: "IRGC rhetoric elevated; US carrier group repositioned to Gulf. Historical pattern: 3 of 4 prior standoffs escalated after 14 days.",
-    triggers: ["Strait of Hormuz incident", "Proxy attack on US assets"],
-  },
-  {
-    id: 3, label: "Diplomatic off-ramp via Oman",
-    probability: 30, direction: "bullish" as const,
-    rationale: "Oman back-channel confirmed by two independent sources. Both sides signalling willingness to de-escalate publicly.",
-    triggers: ["Oman FM visits Tehran", "US sanctions waiver announced"],
-  },
-];
+// ─── Colour helpers for scenario letters ─────────────────────────────────────
+function scenarioColor(id: string) {
+  if (id === "A") return "#34d399"; // green
+  if (id === "B") return "#60a5fa"; // blue
+  if (id === "C") return "#f87171"; // red
+  return "#94a3b8";
+}
 
-const INTEL_SIGNALS = [
-  { id: 1, source: "Reuters", text: "Iran IRGC naval exercises in Strait of Hormuz extended by 48 hours", time: "2h ago", tier: "tier1" as const, relevance: "high" as const },
-  { id: 2, source: "Al Arabiya", text: "Saudi FM arrives in Washington for emergency consultations", time: "4h ago", tier: "tier2" as const, relevance: "high" as const },
-  { id: 3, source: "Bloomberg", text: "Oil futures spike 3.2% on supply disruption fears", time: "5h ago", tier: "tier1" as const, relevance: "medium" as const },
-  { id: 4, source: "BBC", text: "US State Dept issues travel advisory for Gulf region", time: "6h ago", tier: "tier1" as const, relevance: "medium" as const },
-];
+// ─── Severity colours for trip-wires ─────────────────────────────────────────
+function tripwireStyle(severity: string) {
+  if (severity === "CRITICAL") return { border: "#f87171", bg: "rgba(248,113,113,0.07)", text: "#f87171" };
+  if (severity === "WATCH")    return { border: "#f59e0b", bg: "rgba(245,158,11,0.07)",  text: "#f59e0b" };
+  if (severity === "POSITIVE") return { border: "#34d399", bg: "rgba(52,211,153,0.07)",  text: "#34d399" };
+  return { border: "#7a95b0", bg: "rgba(122,149,176,0.07)", text: "#7a95b0" };
+}
 
-const INTEL_TRIPWIRES = [
-  { id: 1, label: "Strait of Hormuz closure", status: "watch" as const, description: "Any confirmed blockage triggers Oil +15%, immediate escalation scenario" },
-  { id: 2, label: "US carrier group enters Persian Gulf", status: "active" as const, description: "USS Nimitz repositioned; within strike range as of 08:00 UTC" },
-  { id: 3, label: "IAEA access suspended", status: "watch" as const, description: "Iran has threatened to expel inspectors if new sanctions imposed" },
-  { id: 4, label: "Proxy attack on Saudi Aramco", status: "clear" as const, description: "No credible intelligence; Houthi activity at reduced tempo" },
-];
+// ─── Actor credibility bar colour ─────────────────────────────────────────────
+function actorBarColor(color: string) {
+  if (color === "green")  return "#34d399";
+  if (color === "blue")   return "#60a5fa";
+  if (color === "amber")  return "#f59e0b";
+  if (color === "red")    return "#f87171";
+  return "#7a95b0";
+}
 
-const TRIPWIRE_STATUS_CONFIG = {
-  active: { label: "ACTIVE",  color: "#f87171", bg: "oklch(0.55 0.18 15 / 0.15)",  dot: "#f87171" },
-  watch:  { label: "WATCH",   color: "#f59e0b", bg: "oklch(0.55 0.18 50 / 0.15)",  dot: "#f59e0b" },
-  clear:  { label: "CLEAR",   color: "#34d399", bg: "oklch(0.55 0.18 160 / 0.15)", dot: "#34d399" },
-};
+// ─── Assumption status badge ──────────────────────────────────────────────────
+function assumptionBadge(status: string) {
+  if (status === "FRAGILE") return { bg: "rgba(248,113,113,0.18)", color: "#f87171", border: "rgba(248,113,113,0.35)" };
+  if (status === "MEDIUM")  return { bg: "rgba(245,158,11,0.18)",  color: "#f59e0b", border: "rgba(245,158,11,0.35)" };
+  if (status === "SOLID")   return { bg: "rgba(52,211,153,0.18)",  color: "#34d399", border: "rgba(52,211,153,0.35)" };
+  return { bg: "rgba(122,149,176,0.1)", color: "#7a95b0", border: "rgba(122,149,176,0.2)" };
+}
+
+// ─── Dot colour for signals ───────────────────────────────────────────────────
+function signalDotColor(c: string) {
+  if (c === "green")  return "#34d399";
+  if (c === "blue")   return "#60a5fa";
+  if (c === "amber")  return "#f59e0b";
+  if (c === "red")    return "#f87171";
+  return "#7a95b0";
+}
+
+// ─── Signal volume bar chart (SVG, flat 2D, y-axis from zero) ─────────────────
+function SignalVolumeChart({ volumes }: { volumes: number[] }) {
+  const max = Math.max(...volumes, 1);
+  const first12avg = volumes.slice(0, 12).reduce((a, b) => a + b, 0) / 12;
+  const last4avg   = volumes.slice(12).reduce((a, b) => a + b, 0) / 4;
+  const isSpike    = last4avg > first12avg * 1.3;
+  const W = 280, H = 56, barW = 14, gap = 4;
+  return (
+    <div>
+      <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{ display: "block" }}>
+        {volumes.map((v, i) => {
+          const barH = Math.round((v / max) * (H - 4));
+          const x = i * (barW + gap);
+          const y = H - barH;
+          const isLast4 = i >= 12;
+          const fill = isLast4 && isSpike ? "#f87171" : "#3b82f6";
+          return <rect key={i} x={x} y={y} width={barW} height={barH} fill={fill} rx={1} />;
+        })}
+      </svg>
+      <p className="text-[9px] mt-1" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>
+        Signal volume 48h rolling · {isSpike ? <span style={{ color: "#f87171" }}>spike pattern = escalation indicator</span> : "no spike detected"}
+      </p>
+    </div>
+  );
+}
+
+// ─── Source bias bar ──────────────────────────────────────────────────────────
+function SourceBiasBar({ pro, neutral, anti }: { pro: number; neutral: number; anti: number }) {
+  const warn = pro > 60 || anti > 60;
+  return (
+    <div>
+      <div className="flex w-full rounded overflow-hidden" style={{ height: "16px" }}>
+        <div style={{ width: `${pro}%`, background: "#f87171", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <span className="text-[8px] font-bold" style={{ color: "#07090d" }}>{pro}%</span>
+        </div>
+        <div style={{ width: `${neutral}%`, background: "#34d399", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <span className="text-[8px] font-bold" style={{ color: "#07090d" }}>{neutral}%</span>
+        </div>
+        <div style={{ width: `${anti}%`, background: "#60a5fa", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <span className="text-[8px] font-bold" style={{ color: "#07090d" }}>{anti}%</span>
+        </div>
+      </div>
+      <div className="flex gap-3 mt-1">
+        <span className="text-[9px]" style={{ color: "#f87171" }}>Pro-narrative</span>
+        <span className="text-[9px]" style={{ color: "#34d399" }}>Neutral</span>
+        <span className="text-[9px]" style={{ color: "#60a5fa" }}>Anti-narrative</span>
+      </div>
+      {warn && (
+        <p className="text-[9px] mt-1" style={{ color: "#f59e0b" }}>
+          Warning: Dominant bias — confidence reduced.
+        </p>
+      )}
+    </div>
+  );
+}
 
 function IntelligencePanel() {
   const [view, setView] = useState<"panel" | "chat">("panel");
   const [chatMessages, setChatMessages] = useState<Array<{ role: "user" | "assistant"; text: string }>>([]);
   const [chatInput, setChatInput] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
-  const chatMutation = trpc.intelligence.chat.useMutation();
   const chatEndRef = useRef<HTMLDivElement>(null);
+
+  const { data: analysis, isLoading: analysisLoading } = trpc.intelligence.getAnalysis.useQuery();
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [chatMessages]);
 
-  const sendChat = async () => {
+  // Static placeholder send — per spec §7.4: "STATIC BUILD ONLY"
+  const sendChat = () => {
     const text = chatInput.trim();
     if (!text || chatLoading) return;
     setChatInput("");
-    setChatLoading(true);
     const newMessages = [...chatMessages, { role: "user" as const, text }];
     setChatMessages(newMessages);
-    try {
-      const res = await chatMutation.mutateAsync({ message: text, history: chatMessages.map(m => ({ role: m.role, content: m.text })) });
-      const replyText = typeof res.reply === "string" ? res.reply : String(res.reply ?? "");
-      setChatMessages([...newMessages, { role: "assistant", text: replyText }]);
-    } catch {
-      setChatMessages([...newMessages, { role: "assistant", text: "Unable to reach intelligence engine. Please try again." }]);
-    } finally {
+    setChatLoading(true);
+    setTimeout(() => {
+      setChatMessages([...newMessages, {
+        role: "assistant" as const,
+        text: "__PLACEHOLDER__",
+      }]);
       setChatLoading(false);
-    }
+    }, 800);
   };
 
-  const QUICK_CHIPS = [
-    "What is the probability of escalation?",
-    "Which signals are most significant?",
-    "What are the key trip-wires to watch?",
-    "How does this affect oil prices?",
-  ];
+  // Extract payload from DB response
+  type Payload = {
+    topic?: string; confidence?: string; effective_window_days?: number;
+    updated_at?: string; fulcrum_constraint?: string; methodology_note?: string;
+    source_bias?: { pro_narrative: number; neutral: number; anti_narrative: number };
+    scenarios?: Array<{ id: string; name: string; driver: string; probability: number; probability_range_low: number; probability_range_high: number; window: string; is_base: boolean; market_implication: string }>;
+    tripwires?: Array<{ severity: string; title: string; condition: string; scenario_signal: string; probability_update: string; analyst_action: string }>;
+    assumptions?: Array<{ text: string; status: string }>;
+    alternate_branches?: Array<{ label: string; title: string; probabilities: Record<string, number> }>;
+    actor_credibility?: Array<{ name: string; credibility: number; color: string }>;
+    signals?: Array<{ dot_color: string; text: string; tag: string; source: string; weight: string; weight_label: string }>;
+    signal_volume?: number[];
+    market_movements?: Record<string, Array<{ asset: string; direction: string; target: string; note: string }>>;
+    analyst_actions?: string[];
+  };
+
+  const p: Payload = (analysis?.payload as Payload) ?? {};
+  const scenarios = p.scenarios ?? [];
+  const tripwires = p.tripwires ?? [];
+  const assumptions = p.assumptions ?? [];
+  const alternateBranches = p.alternate_branches ?? [];
+  const actorCredibility = p.actor_credibility ?? [];
+  const signals = (p.signals ?? []).slice(0, 6); // hard cap at 6
+  const signalVolume = p.signal_volume ?? [];
+  const sourceBias = p.source_bias ?? { pro_narrative: 0, neutral: 0, anti_narrative: 0 };
+  const marketMovements = p.market_movements ?? {};
+  const analystActions = (p.analyst_actions ?? []).slice(0, 4);
+  const baseScenario = scenarios.find(s => s.is_base) ?? scenarios[0];
+  const fragileCount = assumptions.filter(a => a.status === "FRAGILE").length;
+  const hasFragile = fragileCount > 0;
+
+  // Effective window warning colour
+  const windowDays = analysis?.effectiveWindowDays ?? p.effective_window_days ?? 0;
+  const windowColor = windowDays < 7 ? "#f87171" : windowDays < 14 ? "#f59e0b" : "#7a95b0";
+
+  // Confidence badge colour
+  const confColor = analysis?.confidence === "HIGH" ? "#34d399" : analysis?.confidence === "LOW" ? "#f87171" : "#f59e0b";
+
+  // Quick chips from trip-wire titles
+  const QUICK_CHIPS = tripwires.slice(0, 3).map(tw => `What if ${tw.title.toLowerCase()}?`);
+  if (QUICK_CHIPS.length < 3) QUICK_CHIPS.push("What are the key signals to watch?");
+
+  if (analysisLoading) {
+    return (
+      <div className="flex flex-col h-full">
+        <PanelHeader icon={<TrendingUp className="w-3.5 h-3.5" />} label="Intelligence" />
+        <div className="flex-1 flex items-center justify-center">
+          <Loader2 className="w-5 h-5 animate-spin" style={{ color: "#4a9eff" }} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col h-full">
-      {/* Header */}
-      <PanelHeader
-        icon={<TrendingUp className="w-3.5 h-3.5" />}
-        label="Intelligence"
-        badge={
-          <span
-            className="text-[9px] font-bold px-1.5 py-0.5 rounded-full uppercase tracking-widest"
-            style={{ background: "oklch(0.55 0.18 250 / 0.2)", color: "oklch(0.75 0.18 250)", border: "1px solid oklch(0.55 0.18 250 / 0.4)" }}
-          >
-            STRATEGOS Active
-          </span>
-        }
-        actions={
-          <div className="flex items-center gap-0.5">
-            <button
-              onClick={() => setView("panel")}
-              className={cn("text-[9px] px-1.5 py-0.5 rounded transition-colors", view === "panel" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
-              style={{ background: view === "panel" ? "oklch(0.65 0.18 250 / 0.15)" : "transparent", border: `1px solid ${view === "panel" ? "oklch(0.65 0.18 250 / 0.4)" : "oklch(0.20 0.015 260)"}` }}
-            >
-              Panel
-            </button>
-            <button
-              onClick={() => setView("chat")}
-              className={cn("flex items-center gap-0.5 text-[9px] px-1.5 py-0.5 rounded transition-colors", view === "chat" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
-              style={{ background: view === "chat" ? "oklch(0.65 0.18 250 / 0.15)" : "transparent", border: `1px solid ${view === "chat" ? "oklch(0.65 0.18 250 / 0.4)" : "oklch(0.20 0.015 260)"}` }}
-            >
-              <MessageSquare className="w-2.5 h-2.5" /> Intel Chat
-            </button>
-          </div>
-        }
-      />
 
-      {/* Situation bar */}
+      {/* ─── Situation Bar ──────────────────────────────────────────────── */}
       <div
-        className="flex items-center gap-2 px-3 shrink-0"
-        style={{ height: "28px", background: "oklch(0.065 0.006 260)", borderBottom: "1px solid oklch(0.18 0.012 260)" }}
+        className="flex items-center gap-2 px-3 shrink-0 flex-wrap"
+        style={{ minHeight: "40px", background: "#0a0e14", borderBottom: "1px solid #1e2d40", paddingTop: "6px", paddingBottom: "6px" }}
       >
-        <span className="w-1.5 h-1.5 rounded-full shrink-0 animate-pulse" style={{ background: "#f59e0b" }} />
-        <span className="text-[10px] font-mono text-muted-foreground truncate flex-1">
-          Active: US\u2013Iran Ceasefire Scenario &nbsp;&middot;&nbsp; Risk: <span style={{ color: "#f87171" }}>HIGH</span>
-          &nbsp;&middot;&nbsp; Oil: <span style={{ color: "#f59e0b" }}>+3.2%</span>
-          &nbsp;&middot;&nbsp; Updated: 2h ago
-        </span>
+        {analysis ? (
+          <>
+            <span className="text-[11px] font-semibold truncate" style={{ color: "#f0f4f8", fontFamily: "'Syne', sans-serif" }}>
+              {p.topic ?? analysis.topic}
+            </span>
+            <span
+              className="text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0"
+              style={{ background: `${confColor}22`, color: confColor, border: `1px solid ${confColor}55` }}
+            >
+              {analysis.confidence}
+            </span>
+            {p.methodology_note && (
+              <span className="text-[9px] shrink-0" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>
+                {p.methodology_note}
+              </span>
+            )}
+            <span className="flex-1" />
+            <span className="text-[9px] shrink-0" style={{ color: windowColor, fontFamily: "'JetBrains Mono', monospace" }}>
+              Effective window: {windowDays}d
+            </span>
+            {p.updated_at && (
+              <span className="text-[9px] shrink-0" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>
+                Updated: {new Date(p.updated_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+              </span>
+            )}
+          </>
+        ) : (
+          <span className="text-[10px]" style={{ color: "#7a95b0" }}>No active analysis — contact admin</span>
+        )}
+      </div>
+
+      {/* ─── Sub-view toggle ────────────────────────────────────────────────── */}
+      <div
+        className="flex items-center gap-0 shrink-0 px-3"
+        style={{ height: "32px", background: "#0c1117", borderBottom: "1px solid #1e2d40" }}
+      >
+        {(["panel", "chat"] as const).map(v => (
+          <button
+            key={v}
+            onClick={() => setView(v)}
+            className="text-[10px] px-3 h-full relative transition-colors"
+            style={{ color: view === v ? "#f0f4f8" : "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}
+          >
+            {v === "panel" ? "Intelligence Panel" : "Intel Chat"}
+            {view === v && (
+              <span className="absolute bottom-0 left-0 right-0 h-[2px]" style={{ background: "#4a9eff" }} />
+            )}
+          </button>
+        ))}
       </div>
 
       {view === "panel" ? (
-        /* ── 3-column intelligence panel ── */
-        <div className="flex-1 overflow-y-auto p-2 space-y-2">
+        /* ───────────────────────────────────────────────────────────────────────
+             INTELLIGENCE PANEL — 3-column layout
+             Left: Scenarios | Centre: Signals/Metrics | Right: Trip-wires/Markets
+        ─────────────────────────────────────────────────────────────────────── */
+        <div className="flex-1 overflow-y-auto" style={{ minHeight: 0 }}>
+          <div className="grid grid-cols-3 gap-0 h-full" style={{ minHeight: "100%" }}>
 
-          {/* Scenarios */}
-          <div className="rounded-lg overflow-hidden" style={{ border: "1px solid oklch(0.20 0.015 260)" }}>
-            <div className="flex items-center gap-2 px-3 py-1.5" style={{ background: "oklch(0.11 0.01 260)", borderBottom: "1px solid oklch(0.18 0.012 260)" }}>
-              <BarChart2 className="w-3 h-3" style={{ color: "oklch(0.65 0.18 250)" }} />
-              <span className="text-[10px] font-bold uppercase tracking-widest text-foreground">Scenarios</span>
-            </div>
-            <div className="divide-y" style={{ borderColor: "oklch(0.15 0.012 260)" }}>
-              {INTEL_SCENARIOS.map(s => {
-                const barColor = s.direction === "bearish" ? "#f87171" : s.direction === "bullish" ? "#34d399" : "#60a5fa";
+            {/* ─── LEFT COLUMN: What happens next? ───────────────────────────────────────── */}
+            <div className="overflow-y-auto p-2 space-y-3" style={{ borderRight: "1px solid #1e2d40" }}>
+
+              <p className="text-[9px] font-bold uppercase tracking-widest" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>What happens next?</p>
+
+              {/* Scenario blocks */}
+              {scenarios.map(s => {
+                const col = scenarioColor(s.id);
                 return (
-                  <div key={s.id} className="px-3 py-2.5" style={{ background: "oklch(0.09 0.008 260)" }}>
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-[11px] font-semibold text-foreground flex-1">{s.label}</span>
-                      <span className="text-[13px] font-bold shrink-0" style={{ color: barColor }}>{s.probability}%</span>
+                  <div key={s.id} className="rounded" style={{ border: `1px solid ${col}33`, background: `${col}08` }}>
+                    {/* Header row */}
+                    <div className="flex items-center gap-1 px-2 pt-2 pb-1">
+                      <span className="text-[10px] font-bold shrink-0" style={{ color: col }}>{s.id}</span>
+                      <span className="text-[10px] font-semibold flex-1 leading-tight" style={{ color: col }}>{s.name}</span>
+                      <span className="text-[12px] font-bold shrink-0" style={{ color: col }}>{s.probability}%</span>
+                    </div>
+                    {/* Probability range */}
+                    <div className="px-2 pb-1">
+                      <span className="text-[9px]" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>
+                        Range: {s.probability_range_low}–{s.probability_range_high}%
+                      </span>
                     </div>
                     {/* Probability bar */}
-                    <div className="w-full rounded-full mb-1.5" style={{ height: "3px", background: "oklch(0.20 0.015 260)" }}>
-                      <div className="rounded-full h-full" style={{ width: `${s.probability}%`, background: barColor }} />
+                    <div className="px-2 pb-1.5">
+                      <div className="w-full rounded-full" style={{ height: "3px", background: "#1e2d40" }}>
+                        <div className="rounded-full h-full" style={{ width: `${s.probability}%`, background: col }} />
+                      </div>
                     </div>
-                    <p className="text-[10px] text-muted-foreground leading-relaxed mb-1.5">{s.rationale}</p>
-                    <div className="flex flex-wrap gap-1">
-                      {s.triggers.map((t, i) => (
-                        <span key={i} className="text-[9px] px-1.5 py-0.5 rounded"
-                          style={{ background: "oklch(0.13 0.01 260)", color: "oklch(0.55 0.03 260)", border: "1px solid oklch(0.20 0.015 260)" }}>
-                          {t}
+                    {/* Driver text */}
+                    <div className="px-2 pb-1.5">
+                      <p className="text-[9px] leading-snug" style={{ color: "#c8d6e5" }}>{s.driver}</p>
+                    </div>
+                    {/* Market implication box INSIDE the scenario block */}
+                    <div className="mx-2 mb-2 px-2 py-1.5 rounded" style={{ borderLeft: `2px solid ${col}`, background: `${col}12` }}>
+                      <p className="text-[9px] leading-snug" style={{ color: "#c8d6e5", fontFamily: "'JetBrains Mono', monospace" }}>{s.market_implication}</p>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* Divider */}
+              <div style={{ height: "1px", background: "#1e2d40" }} />
+
+              {/* Actor credibility */}
+              <div>
+                <p className="text-[9px] font-bold uppercase tracking-widest mb-2" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>Who is credible?</p>
+                <div className="space-y-1.5">
+                  {actorCredibility.map((actor, i) => (
+                    <div key={i} className="flex items-center gap-1.5">
+                      <span className="text-[9px] shrink-0" style={{ color: "#c8d6e5", width: "72px", fontFamily: "'JetBrains Mono', monospace" }}>{actor.name}</span>
+                      <div className="flex-1" style={{ height: "4px", background: "#1e2d40", borderRadius: "2px" }}>
+                        <div style={{ width: `${actor.credibility}%`, height: "100%", background: actorBarColor(actor.color), borderRadius: "2px" }} />
+                      </div>
+                      <span className="text-[9px] shrink-0" style={{ color: actorBarColor(actor.color), fontFamily: "'JetBrains Mono', monospace", width: "28px", textAlign: "right" }}>{actor.credibility}%</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Divider */}
+              <div style={{ height: "1px", background: "#1e2d40" }} />
+
+              {/* Assumptions health */}
+              <div>
+                <p className="text-[9px] font-bold uppercase tracking-widest mb-2" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>Are assumptions holding?</p>
+                <div className="space-y-1.5">
+                  {assumptions.map((a, i) => {
+                    const badge = assumptionBadge(a.status);
+                    return (
+                      <div key={i} className="flex items-start gap-1.5">
+                        <p className="text-[9px] flex-1 leading-snug" style={{ color: "#c8d6e5" }}>{a.text}</p>
+                        <span
+                          className="text-[8px] font-bold px-1 py-0.5 rounded shrink-0"
+                          style={{ background: badge.bg, color: badge.color, border: `1px solid ${badge.border}` }}
+                        >
+                          {a.status}
                         </span>
+                      </div>
+                    );
+                  })}
+                </div>
+                {/* FRAGILE warning box */}
+                {hasFragile && (
+                  <div className="mt-2 px-2 py-1.5 rounded" style={{ background: "rgba(248,113,113,0.12)", border: "1px solid rgba(248,113,113,0.3)" }}>
+                    <p className="text-[9px] leading-snug" style={{ color: "#f87171" }}>
+                      If any fragile assumption resolves adversely — Scenario C rises to 65–75%.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Divider */}
+              <div style={{ height: "1px", background: "#1e2d40" }} />
+
+              {/* Alternate branches */}
+              {alternateBranches.length > 0 && (
+                <div>
+                  <p className="text-[9px] font-bold uppercase tracking-widest mb-2" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>Alternate branches</p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {alternateBranches.map((branch, i) => (
+                      <div key={i} className="rounded p-2" style={{ background: "#0c1117", border: "1px solid #1e2d40" }}>
+                        <p className="text-[8px] font-bold mb-0.5" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>{branch.label}</p>
+                        <p className="text-[9px] font-semibold leading-snug mb-1.5" style={{ color: "#c8d6e5" }}>{branch.title}</p>
+                        <div className="flex gap-1.5">
+                          {Object.entries(branch.probabilities).map(([letter, pct]) => (
+                            <span key={letter} className="text-[9px] font-bold" style={{ color: scenarioColor(letter), fontFamily: "'JetBrains Mono', monospace" }}>
+                              {letter}:{pct}%
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+            </div>{/* end LEFT column */}
+
+            {/* ─── CENTRE COLUMN: What does the signal layer show? ────────────────────── */}
+            <div className="overflow-y-auto p-2 space-y-3" style={{ borderRight: "1px solid #1e2d40" }}>
+
+              <p className="text-[9px] font-bold uppercase tracking-widest" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>What does the signal layer show?</p>
+
+              {/* 4 metric cards in 2x2 grid */}
+              <div className="grid grid-cols-2 gap-1.5">
+                {[
+                  { label: "Base Scenario",   value: baseScenario ? `${baseScenario.probability}%` : "—", color: "#60a5fa" },
+                  { label: "Window (days)",    value: `${windowDays}d`,                                   color: "#f59e0b" },
+                  { label: "Pro-narrative",    value: `${sourceBias.pro_narrative}%`,                    color: "#f59e0b" },
+                  { label: "Fragile assumpt.", value: `${fragileCount}`,                                  color: fragileCount > 0 ? "#f87171" : "#34d399" },
+                ].map((card, i) => (
+                  <div key={i} className="rounded p-2" style={{ background: "#0c1117", border: "1px solid #1e2d40" }}>
+                    <p className="text-[8px] uppercase tracking-wider mb-1" style={{ color: "#7a95b0" }}>{card.label}</p>
+                    <p className="text-[16px] font-bold" style={{ color: card.color, fontFamily: "'JetBrains Mono', monospace" }}>{card.value}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Signal volume bar chart */}
+              {signalVolume.length > 0 && (
+                <div className="rounded p-2" style={{ background: "#0c1117", border: "1px solid #1e2d40" }}>
+                  <p className="text-[9px] font-bold uppercase tracking-widest mb-2" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>Signal Volume 48h</p>
+                  <SignalVolumeChart volumes={signalVolume} />
+                </div>
+              )}
+
+              {/* Signal intelligence list — max 6 */}
+              <div>
+                <p className="text-[9px] font-bold uppercase tracking-widest mb-2" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>Signal intelligence</p>
+                <div className="space-y-1.5">
+                  {signals.map((sig, i) => (
+                    <div key={i} className="flex items-start gap-1.5">
+                      <div className="w-2 h-2 rounded-full shrink-0 mt-0.5" style={{ background: signalDotColor(sig.dot_color) }} />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[9px] leading-snug" style={{ color: "#c8d6e5" }}>{sig.text}</p>
+                        <p className="text-[8px] mt-0.5" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>
+                          {sig.tag} · {sig.source} · {sig.weight_label}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Source bias bar */}
+              <div className="rounded p-2" style={{ background: "#0c1117", border: "1px solid #1e2d40" }}>
+                <p className="text-[9px] font-bold uppercase tracking-widest mb-2" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>Source bias</p>
+                <SourceBiasBar
+                  pro={sourceBias.pro_narrative}
+                  neutral={sourceBias.neutral}
+                  anti={sourceBias.anti_narrative}
+                />
+              </div>
+
+            </div>{/* end CENTRE column */}
+
+            {/* ─── RIGHT COLUMN: What should I do? ───────────────────────────────────────── */}
+            <div className="overflow-y-auto p-2 space-y-3">
+
+              <p className="text-[9px] font-bold uppercase tracking-widest" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>What should I do?</p>
+
+              {/* Trip-wire cards */}
+              <div className="space-y-2">
+                {tripwires.map((tw, i) => {
+                  const style = tripwireStyle(tw.severity);
+                  return (
+                    <div key={i} className="rounded px-2 py-2" style={{ borderLeft: `3px solid ${style.border}`, background: style.bg, border: `1px solid ${style.border}44` }}>
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <span className="text-[8px] font-bold uppercase tracking-widest shrink-0" style={{ color: style.text, fontFamily: "'JetBrains Mono', monospace" }}>{tw.severity}</span>
+                      </div>
+                      <p className="text-[10px] font-semibold mb-1" style={{ color: style.text }}>{tw.title}</p>
+                      <p className="text-[9px] leading-snug mb-1" style={{ color: "#c8d6e5" }}>
+                        <span className="font-bold" style={{ color: "#7a95b0" }}>Condition: </span>{tw.condition}
+                      </p>
+                      <p className="text-[9px] leading-snug mb-1" style={{ color: "#c8d6e5", fontFamily: "'JetBrains Mono', monospace" }}>
+                        <span className="font-bold" style={{ color: "#7a95b0" }}>If triggered: </span>{tw.probability_update}
+                      </p>
+                      <p className="text-[9px] leading-snug" style={{ color: "#c8d6e5" }}>
+                        <span className="font-bold" style={{ color: "#7a95b0" }}>Action: </span>{tw.analyst_action}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Market movements — Scenario B and C */}
+              {["B", "C"].map(letter => {
+                const moves = marketMovements[letter];
+                if (!moves || moves.length === 0) return null;
+                const scenario = scenarios.find(s => s.id === letter);
+                const col = scenarioColor(letter);
+                return (
+                  <div key={letter}>
+                    <p className="text-[9px] font-bold uppercase tracking-widest mb-1.5" style={{ color: col, fontFamily: "'JetBrains Mono', monospace" }}>
+                      If Scenario {letter} ({scenario?.probability ?? "?"}%)
+                    </p>
+                    <div className="rounded overflow-hidden" style={{ border: `1px solid ${col}33` }}>
+                      {moves.map((mv, i) => (
+                        <div key={i} className="flex items-center gap-1.5 px-2 py-1.5" style={{ background: i % 2 === 0 ? "#0c1117" : "#0a0e14", borderBottom: i < moves.length - 1 ? "1px solid #1e2d40" : "none" }}>
+                          <span className="text-[9px] flex-1" style={{ color: "#c8d6e5" }}>{mv.asset}</span>
+                          <span className="text-[9px] font-bold shrink-0" style={{ color: mv.direction === "up" ? "#34d399" : mv.direction === "down" ? "#f87171" : "#f59e0b", fontFamily: "'JetBrains Mono', monospace" }}>
+                            {mv.direction === "up" ? "\u2191" : mv.direction === "down" ? "\u2193" : "\u2192"} {mv.target}
+                          </span>
+                        </div>
                       ))}
                     </div>
                   </div>
                 );
               })}
-            </div>
-          </div>
 
-          {/* Key Signals */}
-          <div className="rounded-lg overflow-hidden" style={{ border: "1px solid oklch(0.20 0.015 260)" }}>
-            <div className="flex items-center gap-2 px-3 py-1.5" style={{ background: "oklch(0.11 0.01 260)", borderBottom: "1px solid oklch(0.18 0.012 260)" }}>
-              <Eye className="w-3 h-3" style={{ color: "#f59e0b" }} />
-              <span className="text-[10px] font-bold uppercase tracking-widest text-foreground">Key Signals</span>
-            </div>
-            <div className="divide-y" style={{ borderColor: "oklch(0.15 0.012 260)" }}>
-              {INTEL_SIGNALS.map(sig => (
-                <div key={sig.id} className="flex items-start gap-2 px-3 py-2" style={{ background: "oklch(0.09 0.008 260)" }}>
-                  <CredibilityDot tier={sig.tier} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[11px] text-foreground leading-snug">{sig.text}</p>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      <span className="text-[10px] text-muted-foreground">{sig.source}</span>
-                      <span className="text-[10px] text-muted-foreground">{sig.time}</span>
-                    </div>
+              {/* Analyst actions */}
+              {analystActions.length > 0 && (
+                <div>
+                  <p className="text-[9px] font-bold uppercase tracking-widest mb-2" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>Analyst actions</p>
+                  <div className="space-y-1.5">
+                    {analystActions.map((action, i) => (
+                      <div key={i} className="flex items-start gap-1.5">
+                        <span className="text-[9px] font-bold shrink-0 mt-0.5" style={{ color: "#4a9eff", fontFamily: "'JetBrains Mono', monospace", width: "12px" }}>{i + 1}.</span>
+                        <p className="text-[9px] leading-snug" style={{ color: "#c8d6e5" }}>{action}</p>
+                      </div>
+                    ))}
                   </div>
-                  <span
-                    className="text-[9px] px-1 py-0.5 rounded shrink-0"
-                    style={{
-                      background: sig.relevance === "high" ? "oklch(0.55 0.18 50 / 0.2)" : "oklch(0.20 0.01 260)",
-                      color: sig.relevance === "high" ? "#f59e0b" : "oklch(0.50 0.02 260)",
-                      border: `1px solid ${sig.relevance === "high" ? "#f59e0b40" : "oklch(0.22 0.015 260)"}`,
-                    }}
-                  >
-                    {sig.relevance}
-                  </span>
                 </div>
-              ))}
-            </div>
-          </div>
+              )}
 
-          {/* Trip-wires */}
-          <div className="rounded-lg overflow-hidden" style={{ border: "1px solid oklch(0.20 0.015 260)" }}>
-            <div className="flex items-center gap-2 px-3 py-1.5" style={{ background: "oklch(0.11 0.01 260)", borderBottom: "1px solid oklch(0.18 0.012 260)" }}>
-              <ShieldAlert className="w-3 h-3" style={{ color: "#f87171" }} />
-              <span className="text-[10px] font-bold uppercase tracking-widest text-foreground">Trip-Wires</span>
-            </div>
-            <div className="divide-y" style={{ borderColor: "oklch(0.15 0.012 260)" }}>
-              {INTEL_TRIPWIRES.map(tw => {
-                const cfg = TRIPWIRE_STATUS_CONFIG[tw.status];
-                return (
-                  <div key={tw.id} className="px-3 py-2" style={{ background: "oklch(0.09 0.008 260)" }}>
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: cfg.dot }} />
-                      <span className="text-[11px] font-semibold text-foreground flex-1">{tw.label}</span>
-                      <span className="text-[9px] px-1.5 py-0.5 rounded font-bold"
-                        style={{ background: cfg.bg, color: cfg.color, border: `1px solid ${cfg.color}40` }}>
-                        {cfg.label}
-                      </span>
-                    </div>
-                    <p className="text-[10px] text-muted-foreground leading-snug pl-3.5">{tw.description}</p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+            </div>{/* end RIGHT column */}
+
+          </div>{/* end 3-col grid */}
         </div>
       ) : (
-        /* ── Intel Chat sub-view ── */
+        /* ───────────────────────────────────────────────────────────────────────
+             INTEL CHAT sub-view — static build per spec §7.4
+        ─────────────────────────────────────────────────────────────────────── */
         <div className="flex flex-col flex-1 overflow-hidden">
-          {/* Context strip */}
+
+          {/* Context strip — 28px dark mono */}
           <div
             className="flex items-center gap-2 px-3 shrink-0"
-            style={{ height: "26px", background: "oklch(0.095 0.009 260)", borderBottom: "1px solid oklch(0.18 0.012 260)" }}
+            style={{ height: "28px", background: "#0a0e14", borderBottom: "1px solid #1e2d40" }}
           >
-            <Target className="w-2.5 h-2.5 shrink-0" style={{ color: "oklch(0.65 0.18 250)" }} />
-            <span className="text-[10px] text-muted-foreground truncate">Context: US\u2013Iran Ceasefire &middot; 4 scenarios &middot; 4 signals &middot; 4 trip-wires</span>
+            <Target className="w-2.5 h-2.5 shrink-0" style={{ color: "#4a9eff" }} />
+            <span className="text-[9px] truncate" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>
+              Context: {p.topic ?? analysis?.topic ?? "No active analysis"} · Latest signals loaded
+            </span>
           </div>
-          {/* Messages */}
+
+          {/* Message area */}
           <div className="flex-1 overflow-y-auto p-3 space-y-3" style={{ minHeight: 0 }}>
+
             {chatMessages.length === 0 && (
-              <div className="flex flex-col items-center justify-center h-full gap-3">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center"
-                  style={{ background: "oklch(0.55 0.18 250 / 0.12)", border: "1px solid oklch(0.55 0.18 250 / 0.25)" }}>
-                  <MessageSquare className="w-5 h-5" style={{ color: "oklch(0.65 0.18 250)" }} />
-                </div>
-                <p className="text-xs text-muted-foreground text-center max-w-[200px]">
-                  Ask STRATEGOS about the active scenario, signals, or trip-wires.
-                </p>
-                <div className="flex flex-col gap-1 w-full">
-                  {QUICK_CHIPS.map((chip, i) => (
-                    <button
-                      key={i}
-                      onClick={() => { setChatInput(chip); }}
-                      className="text-left text-[10px] px-2.5 py-1.5 rounded-lg transition-colors"
-                      style={{ background: "oklch(0.11 0.01 260)", border: "1px solid oklch(0.20 0.015 260)", color: "oklch(0.65 0.03 260)" }}
-                    >
-                      {chip}
-                    </button>
-                  ))}
+              <div className="flex flex-col items-start gap-2 pt-2">
+                {/* Static welcome card */}
+                <div className="rounded-lg px-3 py-2.5 max-w-[90%]" style={{ background: "#0c1117", border: "1px solid #1e2d40" }}>
+                  <p className="text-[9px] font-bold mb-1" style={{ color: "#4a9eff", fontFamily: "'JetBrains Mono', monospace" }}>STRATEGOS</p>
+                  <p className="text-[10px] leading-snug" style={{ color: "#c8d6e5" }}>
+                    Analysis loaded: <span style={{ color: "#f0f4f8", fontWeight: 600 }}>{p.topic ?? "No active analysis"}</span>.
+                    {baseScenario ? ` Base case: ${baseScenario.name} at ${baseScenario.probability}%.` : ""}
+                    {" "}Ask me about scenarios, signals, or trip-wires.
+                  </p>
                 </div>
               </div>
             )}
+
             {chatMessages.map((msg, i) => (
               <div key={i} className={cn("flex", msg.role === "user" ? "justify-end" : "justify-start")}>
-                <div
-                  className="max-w-[85%] rounded-xl px-3 py-2 text-[11px] leading-relaxed"
-                  style={{
-                    background: msg.role === "user" ? "oklch(0.55 0.18 250 / 0.2)" : "oklch(0.11 0.01 260)",
-                    border: `1px solid ${msg.role === "user" ? "oklch(0.55 0.18 250 / 0.4)" : "oklch(0.20 0.015 260)"}`,
-                    color: "oklch(0.85 0.03 260)",
-                  }}
-                >
-                  {msg.text}
-                </div>
+                {msg.text === "__PLACEHOLDER__" ? (
+                  /* Placeholder STRATEGOS response card per spec */
+                  <div className="rounded-lg px-3 py-2.5 max-w-[90%]" style={{ background: "#0c1117", border: "1px solid #1e2d40" }}>
+                    <p className="text-[9px] font-bold mb-1" style={{ color: "#4a9eff", fontFamily: "'JetBrains Mono', monospace" }}>STRATEGOS</p>
+                    <p className="text-[10px] leading-snug mb-2" style={{ color: "#c8d6e5" }}>
+                      Intel Chat will be connected to STRATEGOS in the next build phase.
+                    </p>
+                    {/* Compact probability table */}
+                    <div className="flex gap-3 mb-2">
+                      {scenarios.map(s => (
+                        <span key={s.id} className="text-[9px] font-bold" style={{ color: scenarioColor(s.id), fontFamily: "'JetBrains Mono', monospace" }}>
+                          {s.id}: {s.probability}%
+                        </span>
+                      ))}
+                    </div>
+                    {tripwires[0] && (
+                      <p className="text-[9px]" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>
+                        Watch: {tripwires[0].title}
+                      </p>
+                    )}
+                    {baseScenario && (
+                      <p className="text-[9px] mt-1" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>
+                        {baseScenario.market_implication}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div
+                    className="max-w-[85%] rounded-lg px-3 py-2 text-[10px] leading-relaxed"
+                    style={{
+                      background: msg.role === "user" ? "#1a2a3a" : "#0c1117",
+                      border: `1px solid ${msg.role === "user" ? "#4a9eff44" : "#1e2d40"}`,
+                      color: "#c8d6e5",
+                    }}
+                  >
+                    {msg.text}
+                  </div>
+                )}
               </div>
             ))}
+
             {chatLoading && (
               <div className="flex justify-start">
-                <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl"
-                  style={{ background: "oklch(0.11 0.01 260)", border: "1px solid oklch(0.20 0.015 260)" }}>
-                  <Loader2 className="w-3 h-3 animate-spin" style={{ color: "oklch(0.65 0.18 250)" }} />
-                  <span className="text-[10px] text-muted-foreground">Analysing...</span>
+                <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg" style={{ background: "#0c1117", border: "1px solid #1e2d40" }}>
+                  <Loader2 className="w-3 h-3 animate-spin" style={{ color: "#4a9eff" }} />
+                  <span className="text-[9px]" style={{ color: "#7a95b0" }}>Analysing...</span>
                 </div>
               </div>
             )}
             <div ref={chatEndRef} />
           </div>
-          {/* Input */}
+
+          {/* Quick-chips — 3 chips from trip-wire titles */}
+          <div className="flex gap-1.5 px-3 py-2 shrink-0 overflow-x-auto" style={{ borderTop: "1px solid #1e2d40", background: "#0a0e14" }}>
+            {QUICK_CHIPS.map((chip, i) => (
+              <button
+                key={i}
+                onClick={() => { setChatInput(chip); }}
+                className="text-[9px] px-2 py-1 rounded shrink-0 transition-colors hover:border-[#4a9eff88]"
+                style={{ background: "#0c1117", border: "1px solid #1e2d40", color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+
+          {/* Input — 44px height, send on Enter */}
           <div
-            className="flex items-center gap-2 px-3 py-2 shrink-0"
-            style={{ borderTop: "1px solid oklch(0.18 0.012 260)", background: "oklch(0.095 0.009 260)" }}
+            className="flex items-center gap-2 px-3 shrink-0"
+            style={{ height: "44px", borderTop: "1px solid #1e2d40", background: "#0c1117" }}
           >
             <input
               value={chatInput}
               onChange={e => setChatInput(e.target.value)}
               onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } }}
-              placeholder="Ask about this scenario..."
-              className="flex-1 bg-transparent text-[11px] text-foreground placeholder:text-muted-foreground outline-none"
+              placeholder="Ask about the active analysis…"
+              className="flex-1 bg-transparent text-[11px] outline-none"
+              style={{ color: "#f0f4f8", fontFamily: "'JetBrains Mono', monospace" }}
             />
             <button
               onClick={sendChat}
               disabled={!chatInput.trim() || chatLoading}
-              className="p-1 rounded transition-colors disabled:opacity-40"
-              style={{ color: "oklch(0.65 0.18 250)" }}
+              className="p-1.5 rounded transition-colors disabled:opacity-40"
+              style={{ color: "#4a9eff" }}
             >
               <Send className="w-3.5 h-3.5" />
             </button>
           </div>
+
         </div>
       )}
     </div>
@@ -823,7 +1142,7 @@ function IntelligencePanel() {
 }
 
 // ─── Social Signals Panel ─────────────────────────────────────────────────────
-type XAccountWithStance = { id: number; username: string; displayName: string | null; position: number; stance: "bullish" | "bearish" | "neutral" | "unknown"; isActive: boolean; createdAt: Date; updatedAt: Date };
+type XAccountWithStance = { id: number; username: string; displayName: string | null; position: number; stance: "neutral" | "institutional" | "pro-narrative" | "official"; isActive: boolean; createdAt: Date; updatedAt: Date };
 type TweetWithFlag = { id: number; tweetId: string; username: string; displayName?: string | null; profileImageUrl?: string | null; text: string; createdAt: Date | string; likeCount: number; retweetCount: number; replyCount: number; impressionCount: number; mediaUrl?: string | null; tweetUrl: string; fetchedAt: Date | string; isFlagged?: boolean; sourceTier?: string };
 
 function SocialSignalsPanel({

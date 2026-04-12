@@ -11,6 +11,7 @@ import {
   setTweetFlagged,
   getNewsletterPrefs, upsertNewsletterPrefs, getAllNewsletterSubscribers,
   getAllUsers, updateUserRole,
+  getActiveStrategosAnalysis, getAllStrategosAnalyses, insertStrategosAnalysis, setStrategosAnalysisActive,
 } from "./db";
 import { COOKIE_NAME } from "@shared/const";
 import { callDataApi } from "./_core/dataApi";
@@ -432,12 +433,12 @@ export const appRouter = router({
     setStance: adminProcedure
       .input(z.object({
         id: z.number(),
-        stance: z.enum(["bullish", "bearish", "neutral", "unknown"]),
+        stance: z.enum(["neutral", "institutional", "pro-narrative", "official"]),
       }))
       .mutation(async ({ input }) => {
         const existing = await getXAccountById(input.id);
         if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "X account not found" });
-        await updateXAccount(input.id, { stance: input.stance } as Parameters<typeof updateXAccount>[1]);
+        await updateXAccount(input.id, { stance: input.stance as "neutral" | "institutional" | "pro-narrative" | "official" });
         return { success: true };
       }),
   }),
@@ -661,14 +662,14 @@ export const appRouter = router({
     subscribe: protectedProcedure
       .input(z.object({
         topics: z.array(z.string()),
-        frequency: z.enum(["daily", "weekly", "breaking", "realtime"]),
+        frequency: z.enum(["daily", "twice_weekly", "weekly", "off"]),
         isActive: z.boolean().optional(),
       }))
       .mutation(async ({ input, ctx }) => {
         await upsertNewsletterPrefs({
           userId: ctx.user.id,
           topics: input.topics,
-          frequency: input.frequency as "daily" | "weekly" | "breaking",
+          frequency: input.frequency,
           isActive: input.isActive ?? true,
         });
         return { success: true };
@@ -677,14 +678,14 @@ export const appRouter = router({
     savePrefs: protectedProcedure
       .input(z.object({
         topics: z.array(z.string()),
-        frequency: z.string(),
+        frequency: z.enum(["daily", "twice_weekly", "weekly", "off"]),
       }))
       .mutation(async ({ input, ctx }) => {
         await upsertNewsletterPrefs({
           userId: ctx.user.id,
           topics: input.topics,
-          frequency: input.frequency as "daily" | "weekly" | "breaking",
-          isActive: true,
+          frequency: input.frequency,
+          isActive: input.frequency !== "off",
         });
         return { success: true };
       }),
@@ -693,7 +694,7 @@ export const appRouter = router({
       await upsertNewsletterPrefs({
         userId: ctx.user.id,
         topics: [],
-        frequency: "daily",
+        frequency: "off",
         isActive: false,
       });
       return { success: true };
@@ -702,9 +703,22 @@ export const appRouter = router({
     listSubscribers: adminProcedure.query(async () => getAllNewsletterSubscribers()),
   }),
 
-  // ─── Intelligence / STRATEGOS ─────────────────────────────────────────────────────
+  // ─── Intelligence / STRATEGOS ────────────────────────────────────────────────
   intelligence: router({
-    getAnalysis: publicProcedure.query(async () => STRATEGOS_ANALYSIS),
+    getAnalysis: publicProcedure.query(async () => {
+      const row = await getActiveStrategosAnalysis();
+      if (!row) return null;
+      return {
+        id: row.id,
+        topic: row.topic,
+        confidence: row.confidence,
+        effectiveWindowDays: row.effectiveWindowDays,
+        isActive: row.isActive,
+        payload: row.jsonPayload as Record<string, unknown>,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+      };
+    }),
     chat: protectedProcedure
       .input(z.object({
         message: z.string().min(1).max(2000),
@@ -742,7 +756,38 @@ Keep responses under 200 words.`;
       }),
   }),
 
-  // ─── News Feed (Google News RSS) ─────────────────────────────────────────────────────
+   // ─── Admin: STRATEGOS Analyses ────────────────────────────────────────────────────
+  adminStrategos: router({
+    list: adminProcedure.query(async () => getAllStrategosAnalyses()),
+    setActive: adminProcedure
+      .input(z.object({ id: z.number(), isActive: z.boolean() }))
+      .mutation(async ({ input }) => {
+        await setStrategosAnalysisActive(input.id, input.isActive);
+        return { success: true };
+      }),
+    add: adminProcedure
+      .input(z.object({
+        topic: z.string().min(1).max(255),
+        confidence: z.enum(["HIGH", "MEDIUM", "LOW"]),
+        effectiveWindowDays: z.number().int().min(1).max(365),
+        jsonPayload: z.record(z.string(), z.unknown()),
+        markdownFull: z.string().optional(),
+        isActive: z.boolean().default(false),
+      }))
+      .mutation(async ({ input }) => {
+        await insertStrategosAnalysis({
+          topic: input.topic,
+          confidence: input.confidence,
+          effectiveWindowDays: input.effectiveWindowDays,
+          jsonPayload: input.jsonPayload,
+          markdownFull: input.markdownFull ?? null,
+          isActive: input.isActive,
+        });
+        return { success: true };
+      }),
+  }),
+
+  // ─── News Feed (Google News RSS) ────────────────────────────────────────────────────
   newsFeed: router({
     // Returns latest headlines from Google News RSS for a given topic
     headlines: publicProcedure

@@ -3,45 +3,56 @@ import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Link } from "wouter";
 import { toast } from "sonner";
-import { Loader2, ArrowLeft, Bell, Mail, Save, Trash2 } from "lucide-react";
+import { Loader2, ArrowLeft, Save } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+// 8 topics per Developer Brief §8.1
 const TOPIC_OPTIONS = [
-  { id: "world",    label: "World Events",     description: "Major geopolitical events and international news" },
-  { id: "mideast",  label: "Middle East",       description: "Conflict, diplomacy, and energy news from the region" },
-  { id: "ukraine",  label: "Ukraine / Russia",  description: "War updates, sanctions, and diplomatic developments" },
-  { id: "business", label: "Business & Markets", description: "Financial markets, commodities, and economic indicators" },
-  { id: "intel",    label: "Intelligence Briefs", description: "STRATEGOS scenario updates and trip-wire alerts" },
+  { id: "middle_east",     label: "Middle East",       description: "Conflict, diplomacy, and energy news from the region" },
+  { id: "iran_gulf",       label: "Iran & Gulf",        description: "IRGC activity, Gulf state relations, Hormuz watch" },
+  { id: "russia_ukraine",  label: "Russia-Ukraine",     description: "War updates, sanctions, and diplomatic developments" },
+  { id: "china_taiwan",    label: "China-Taiwan",       description: "Cross-strait tensions, PLA activity, US posture" },
+  { id: "energy_hormuz",   label: "Energy & Hormuz",    description: "Oil, gas, shipping lanes, and energy infrastructure" },
+  { id: "gcc_markets",     label: "GCC Markets",        description: "Saudi, UAE, Qatar equities and sovereign funds" },
+  { id: "global_macro",    label: "Global Macro",       description: "Fed, inflation, dollar, and global risk sentiment" },
+  { id: "emerging_markets", label: "Emerging Markets",  description: "EM equities, currencies, and political risk" },
 ] as const;
 
+// 4 frequency options per Developer Brief §8.1
 const FREQUENCY_OPTIONS = [
-  { id: "realtime", label: "Real-time",  description: "Immediate alerts for high-priority events" },
-  { id: "daily",    label: "Daily Digest", description: "One summary email per day at 07:00 UTC" },
-  { id: "weekly",   label: "Weekly Brief", description: "Comprehensive weekly analysis every Monday" },
+  { id: "daily",        label: "Daily",          description: "Every day at 07:00 UTC" },
+  { id: "twice_weekly", label: "Twice Weekly",   description: "Monday and Thursday" },
+  { id: "weekly",       label: "Weekly",         description: "Monday only" },
+  { id: "off",          label: "Off",            description: "No email briefs" },
 ] as const;
+
+type FrequencyId = "daily" | "twice_weekly" | "weekly" | "off";
 
 export default function Preferences() {
   const { user } = useAuth();
-  const authLoading = false;
   const { data: prefs, isLoading: prefsLoading } = trpc.newsletter.getPrefs.useQuery(
     undefined, { enabled: !!user }
   );
-  const saveMutation = trpc.newsletter.subscribe.useMutation({
+  const saveMutation = trpc.newsletter.savePrefs.useMutation({
     onSuccess: () => toast.success("Preferences saved"),
     onError: () => toast.error("Failed to save preferences"),
   });
   const unsubMutation = trpc.newsletter.unsubscribe.useMutation({
-    onSuccess: () => { toast.success("Unsubscribed from all newsletters"); setTopics([]); setFrequency("daily"); },
+    onSuccess: () => {
+      toast.success("Unsubscribed from all newsletters");
+      setTopics([]);
+      setFrequency("off");
+    },
     onError: () => toast.error("Failed to unsubscribe"),
   });
 
-  const [topics, setTopics] = useState<string[]>(["world", "mideast", "intel"]);
-  const [frequency, setFrequency] = useState<string>("daily");
+  const [topics, setTopics] = useState<string[]>([]);
+  const [frequency, setFrequency] = useState<FrequencyId>("off");
 
   useEffect(() => {
     if (prefs) {
-      setTopics(prefs.topics ?? ["world", "mideast", "intel"]);
-      setFrequency(prefs.frequency ?? "daily");
+      setTopics(prefs.topics ?? []);
+      setFrequency((prefs.frequency as FrequencyId) ?? "off");
     }
   }, [prefs]);
 
@@ -50,171 +61,161 @@ export default function Preferences() {
   };
 
   const handleSave = () => {
-    saveMutation.mutate({ topics, frequency: frequency as "daily" | "weekly" | "breaking" | "realtime", isActive: true });
+    saveMutation.mutate({ topics, frequency });
   };
 
-  if (authLoading) {
+  if (!user && !prefsLoading) {
     return (
-      <div className="flex items-center justify-center h-screen" style={{ background: "oklch(0.08 0.008 260)" }}>
-        <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className="flex items-center justify-center h-screen" style={{ background: "oklch(0.08 0.008 260)" }}>
+      <div className="flex items-center justify-center h-screen" style={{ background: "#07090d" }}>
         <p className="text-sm text-muted-foreground">Please log in to manage preferences.</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ background: "oklch(0.08 0.008 260)" }}>
-      {/* Top bar */}
+    <div className="min-h-screen flex flex-col" style={{ background: "#07090d" }}>
+
+      {/* Top bar — matches dashboard nav bar height */}
       <div
         className="flex items-center gap-3 px-4 shrink-0"
-        style={{ height: "52px", background: "oklch(0.10 0.01 260)", borderBottom: "1px solid oklch(0.20 0.015 260)" }}
+        style={{ height: "42px", background: "#0c1117", borderBottom: "1px solid #1e2d40" }}
       >
         <Link href="/">
           <button className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="w-3.5 h-3.5" />
-            Back to Sentinel
+            Back to Dashboard
           </button>
         </Link>
-        <div className="w-px h-4 shrink-0" style={{ background: "oklch(0.20 0.015 260)" }} />
-        <div className="flex items-center gap-2">
-          <Bell className="w-4 h-4" style={{ color: "oklch(0.65 0.18 250)" }} />
-          <span className="text-sm font-bold text-foreground">Newsletter Preferences</span>
-        </div>
+        <div className="flex-1" />
+        <span className="font-mono text-[10px] text-muted-foreground tracking-widest uppercase">Newsletter Preferences</span>
       </div>
 
       {/* Content */}
-      <div className="flex-1 flex justify-center px-4 py-8">
-        <div className="w-full max-w-xl space-y-6">
+      <div className="flex-1 overflow-y-auto">
+        <div className="max-w-2xl mx-auto px-6 py-8 space-y-8">
 
-          {/* Account info */}
-          <div
-            className="flex items-center gap-3 px-4 py-3 rounded-xl"
-            style={{ background: "oklch(0.10 0.01 260)", border: "1px solid oklch(0.20 0.015 260)" }}
-          >
-            <div
-              className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-xs font-bold text-white"
-              style={{ background: "oklch(0.55 0.18 250)" }}
-            >
-              {(user.name ?? user.email ?? "U")[0].toUpperCase()}
+          {/* Account summary */}
+          {user && (
+            <div className="rounded border px-4 py-3 flex items-center gap-3" style={{ background: "#0c1117", borderColor: "#1e2d40" }}>
+              <div
+                className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold shrink-0"
+                style={{ background: "#1a2333", color: "#4a9eff", fontFamily: "'JetBrains Mono', monospace" }}
+              >
+                {(user.name ?? user.email ?? "U").slice(0, 2).toUpperCase()}
+              </div>
+              <div>
+                <p className="text-sm font-medium" style={{ color: "#f0f4f8" }}>{user.name ?? "Analyst"}</p>
+                <p className="text-[11px]" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>{user.email ?? ""}</p>
+              </div>
             </div>
-            <div>
-              <p className="text-sm font-medium text-foreground">{user.name ?? "User"}</p>
-              <p className="text-xs text-muted-foreground">{user.email}</p>
-            </div>
-            <div className="ml-auto flex items-center gap-1.5">
-              <Mail className="w-3.5 h-3.5 text-muted-foreground" />
-              <span className="text-xs text-muted-foreground">Newsletter active</span>
-            </div>
-          </div>
+          )}
 
-          {/* Topics */}
-          <div className="space-y-3">
+          {/* Newsletter Topics */}
+          <section className="space-y-3">
             <div>
-              <h2 className="text-sm font-bold text-foreground mb-0.5">Topics</h2>
-              <p className="text-xs text-muted-foreground">Choose which topics you want to receive updates for.</p>
+              <h2 className="text-sm font-semibold" style={{ fontFamily: "'Syne', sans-serif", color: "#f0f4f8" }}>Newsletter Topics</h2>
+              <p className="text-xs mt-0.5" style={{ color: "#7a95b0" }}>Select the intelligence areas you want included in your brief. All off by default.</p>
             </div>
-            <div className="space-y-2">
-              {TOPIC_OPTIONS.map(t => {
-                const active = topics.includes(t.id);
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {TOPIC_OPTIONS.map(topic => {
+                const active = topics.includes(topic.id);
                 return (
                   <button
-                    key={t.id}
-                    onClick={() => toggleTopic(t.id)}
-                    className="w-full flex items-start gap-3 px-4 py-3 rounded-xl text-left transition-all"
+                    key={topic.id}
+                    onClick={() => toggleTopic(topic.id)}
+                    className={cn(
+                      "text-left rounded border px-3 py-2.5 transition-all cursor-pointer",
+                      active
+                        ? "border-[#4a9eff]/60"
+                        : "border-[#1e2d40] hover:border-[#253347]"
+                    )}
                     style={{
-                      background: active ? "oklch(0.55 0.18 250 / 0.1)" : "oklch(0.10 0.01 260)",
-                      border: `1px solid ${active ? "oklch(0.55 0.18 250 / 0.4)" : "oklch(0.20 0.015 260)"}`,
+                      background: active ? "#0c1a2e" : "#0c1117",
                     }}
                   >
+                    <div className="flex items-center gap-2">
+                      <div
+                        className={cn("w-3 h-3 rounded-sm border shrink-0 flex items-center justify-center transition-all")}
+                        style={{
+                          borderColor: active ? "#4a9eff" : "#253347",
+                          background: active ? "#4a9eff" : "transparent",
+                        }}
+                      >
+                        {active && (
+                          <svg width="8" height="6" viewBox="0 0 8 6" fill="none">
+                            <path d="M1 3L3 5L7 1" stroke="#07090d" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        )}
+                      </div>
+                      <span className="text-xs font-medium" style={{ color: active ? "#f0f4f8" : "#c8d6e5" }}>{topic.label}</span>
+                    </div>
+                    <p className="text-[10px] mt-1 ml-5" style={{ color: "#7a95b0" }}>{topic.description}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Brief Frequency */}
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-sm font-semibold" style={{ fontFamily: "'Syne', sans-serif", color: "#f0f4f8" }}>Brief Frequency</h2>
+              <p className="text-xs mt-0.5" style={{ color: "#7a95b0" }}>How often you receive intelligence briefs by email.</p>
+            </div>
+            <div className="space-y-2">
+              {FREQUENCY_OPTIONS.map(freq => {
+                const active = frequency === freq.id;
+                return (
+                  <button
+                    key={freq.id}
+                    onClick={() => setFrequency(freq.id as FrequencyId)}
+                    className={cn(
+                      "w-full text-left rounded border px-3 py-2.5 flex items-center gap-3 transition-all cursor-pointer",
+                      active ? "border-[#4a9eff]/60" : "border-[#1e2d40] hover:border-[#253347]"
+                    )}
+                    style={{ background: active ? "#0c1a2e" : "#0c1117" }}
+                  >
                     <div
-                      className="w-4 h-4 rounded shrink-0 mt-0.5 flex items-center justify-center"
-                      style={{
-                        background: active ? "oklch(0.65 0.18 250)" : "transparent",
-                        border: `1.5px solid ${active ? "oklch(0.65 0.18 250)" : "oklch(0.30 0.015 260)"}`,
-                      }}
+                      className="w-3.5 h-3.5 rounded-full border-2 shrink-0 flex items-center justify-center transition-all"
+                      style={{ borderColor: active ? "#4a9eff" : "#253347" }}
                     >
-                      {active && (
-                        <svg className="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                        </svg>
-                      )}
+                      {active && <div className="w-1.5 h-1.5 rounded-full" style={{ background: "#4a9eff" }} />}
                     </div>
                     <div>
-                      <p className="text-xs font-semibold text-foreground">{t.label}</p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">{t.description}</p>
+                      <span className="text-xs font-medium" style={{ color: active ? "#f0f4f8" : "#c8d6e5" }}>{freq.label}</span>
+                      <span className="text-[10px] ml-2" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>{freq.description}</span>
                     </div>
                   </button>
                 );
               })}
             </div>
-          </div>
-
-          {/* Frequency */}
-          <div className="space-y-3">
-            <div>
-              <h2 className="text-sm font-bold text-foreground mb-0.5">Frequency</h2>
-              <p className="text-xs text-muted-foreground">How often do you want to receive newsletters?</p>
-            </div>
-            <div className="space-y-2">
-              {FREQUENCY_OPTIONS.map(f => {
-                const active = frequency === f.id;
-                return (
-                  <button
-                    key={f.id}
-                    onClick={() => setFrequency(f.id)}
-                    className="w-full flex items-start gap-3 px-4 py-3 rounded-xl text-left transition-all"
-                    style={{
-                      background: active ? "oklch(0.55 0.18 250 / 0.1)" : "oklch(0.10 0.01 260)",
-                      border: `1px solid ${active ? "oklch(0.55 0.18 250 / 0.4)" : "oklch(0.20 0.015 260)"}`,
-                    }}
-                  >
-                    <div
-                      className="w-4 h-4 rounded-full shrink-0 mt-0.5 flex items-center justify-center"
-                      style={{
-                        background: active ? "oklch(0.65 0.18 250)" : "transparent",
-                        border: `1.5px solid ${active ? "oklch(0.65 0.18 250)" : "oklch(0.30 0.015 260)"}`,
-                      }}
-                    >
-                      {active && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold text-foreground">{f.label}</p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">{f.description}</p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          </section>
 
           {/* Actions */}
-          <div className="flex items-center gap-3 pt-2">
+          <section className="space-y-3 pb-8">
             <button
               onClick={handleSave}
               disabled={saveMutation.isPending}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white transition-colors disabled:opacity-50"
-              style={{ background: "oklch(0.55 0.18 250)" }}
+              className="w-full flex items-center justify-center gap-2 rounded py-2.5 text-sm font-semibold transition-all disabled:opacity-50"
+              style={{ background: "#4a9eff", color: "#07090d" }}
             >
-              {saveMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+              {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
               Save Preferences
             </button>
-            <button
-              onClick={() => unsubMutation.mutate()}
-              disabled={unsubMutation.isPending}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
-              style={{ background: "oklch(0.11 0.01 260)", border: "1px solid oklch(0.22 0.015 260)", color: "#f87171" }}
-            >
-              {unsubMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
-              Unsubscribe All
-            </button>
-          </div>
+            <div className="text-center">
+              <button
+                onClick={() => unsubMutation.mutate()}
+                disabled={unsubMutation.isPending}
+                className="text-xs transition-colors disabled:opacity-50"
+                style={{ color: "#7a95b0" }}
+                onMouseEnter={e => (e.currentTarget.style.color = "#ff5555")}
+                onMouseLeave={e => (e.currentTarget.style.color = "#7a95b0")}
+              >
+                {unsubMutation.isPending ? "Unsubscribing..." : "Unsubscribe from all"}
+              </button>
+            </div>
+          </section>
+
         </div>
       </div>
     </div>

@@ -36,6 +36,13 @@
       "when": 1775683818642,
       "tag": "0004_unknown_vanisher",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1776024577363,
+      "tag": "0005_little_viper",
+      "breakpoints": true
     }
   ]
 }

@@ -240,3 +240,103 @@
 
 ### Tests
 - [x] All 60 tests passing (6 test files)
+
+## Sentinel Brief Implementation (Apr 2026)
+
+### Phase 1 — Design System
+- [ ] Load JetBrains Mono + Syne fonts via Google Fonts CDN in index.html
+- [ ] Apply exact colour tokens in index.css: bg #07090d, surface1 #0c1117, surface2 #131a24, surface3 #1a2333, border #1e2d40, border2 #253347
+- [ ] Apply semantic accent colours: blue #4a9eff, red #ff5555, amber #ffb340, green #34d399
+- [ ] Apply text colour tokens: primary #f0f4f8, secondary #c8d6e5, muted #7a95b0, faint #3d5269
+- [ ] Apply typography scale: JetBrains Mono for data/timestamps/badges, Syne for panel titles, Inter for body
+
+### Phase 2 — Database
+- [ ] Create strategos_analyses table (id, topic, created_at, confidence, effective_window_days, is_active, json_payload, markdown_full)
+- [ ] Add topic_subscriptions JSON and newsletter_frequency ENUM to users table
+- [ ] Fix x_accounts stance enum: neutral|institutional|pro-narrative|official (was bullish|bearish|neutral|unknown)
+- [ ] Add analysis_banner_text to app_settings or channels config table
+- [ ] Add analysis_tag to flagged_headlines table
+
+### Phase 3 — Backend
+- [ ] strategos.getActive query — returns active analysis with json_payload
+- [ ] strategos.list admin query — all analyses
+- [ ] strategos.add admin mutation — insert new analysis
+- [ ] strategos.toggleActive admin mutation — set one analysis as active
+- [ ] Fix newsletter frequency enum: daily|twice_weekly|weekly|off
+- [ ] Fix newsletter topics to 8: middle_east|iran_gulf|russia_ukraine|china_taiwan|energy_hormuz|gcc_markets|global_macro|emerging_markets
+- [ ] Add settings.getBannerText / settings.setBannerText procedures
+
+### Phase 4 — Analytics Intelligence Panel
+- [ ] Situation Bar: topic + confidence badge + methodology note + effective window warning + last updated
+- [ ] Sub-view toggle: Intelligence Panel / Intel Chat with blue underline active state
+- [ ] Left column: 3 scenario blocks (A=green B=blue C=red) with probability bar + market implication box
+- [ ] Left column: Actor credibility rows with coloured bars
+- [ ] Left column: Assumptions health rows with FRAGILE/MEDIUM/SOLID badges + warning box
+- [ ] Left column: Alternate branches 2-card layout
+- [ ] Centre column: 4 metric cards in 2x2 grid
+- [ ] Centre column: Signal volume bar chart (16 bars, SVG, spike detection)
+- [ ] Centre column: Signal intelligence list (max 6 rows, dot + text + meta)
+- [ ] Centre column: Source bias horizontal bar (3 segments: pro/neutral/anti)
+- [ ] Right column: Trip-wire cards (CRITICAL/WATCH/POSITIVE with left border colours)
+- [ ] Right column: Market movements table (Scenario B and C)
+- [ ] Right column: Analyst action items (4 numbered items)
+
+### Phase 5 — Intel Chat
+- [ ] Context strip (28px, mono text, analysis topic)
+- [ ] Message bubbles: analyst right-aligned, STRATEGOS left-aligned card
+- [ ] STRATEGOS response card format: situation + probability table + trip-wire + market implication
+- [ ] Question chips (3 static chips from active trip-wire titles)
+- [ ] Input field (44px, send on Enter, placeholder response card)
+
+### Phase 6 — Admin Panel
+- [ ] New "Analyses" tab: list all strategos_analyses, toggle is_active, add new analysis form
+- [ ] Fix X Accounts stance options: neutral|institutional|pro-narrative|official
+- [ ] Add analysis_banner_text field to Live Video settings in admin
+- [ ] Newsletter tab: subscriber list + Send Preview + Send Now buttons
+
+### Phase 7 — Tab Visual Updates
+- [ ] Headlines: credibility dot per spec (6px, tier1=green tier2=amber tier3=red)
+- [ ] Headlines: analysis pill on flagged headlines (blue pill, analysis_tag, clickable)
+- [ ] Live Video: analysis banner strip (28px, blue tint, hidden when empty)
+- [ ] Live Video: offline card (channel name + "Stream offline" + "Check channel" link)
+- [ ] Social: stance labels per new taxonomy (neutral=grey institutional=blue pro-narrative=amber official=green)
+- [ ] Social: High Signal filter toggle (All / High Signal buttons)
+- [ ] Social: flagged tweet blue dot (5px, top-right corner)
+
+### Phase 8 — Preferences Page
+- [ ] 8 topic toggle cards in 2-column grid
+- [ ] 4 frequency radio options (Daily 7am UTC / Twice weekly / Weekly / Off)
+- [ ] Save preferences button (full width, blue)
+- [ ] Unsubscribe from all text link
+- [ ] Page uses same status bar + nav bar as dashboard
+
+### Tests
+- [ ] Vitest for strategos.getActive / strategos.add / strategos.toggleActive
+- [ ] Vitest for newsletter with correct 8 topics and 4 frequencies
+
+## Analytics Tab Full Rebuild (Against Developer Brief)
+
+- [ ] Backend: intelligence.getAnalysis reads from strategos_analyses DB table (not static constant)
+- [ ] Situation Bar: topic + confidence badge (HIGH=green MEDIUM=amber LOW=red) + methodology note (mono) + effective window warning (red<7d amber<14d) + updated_at timestamp
+- [ ] Sub-view toggle: Intelligence Panel / Intel Chat with blue underline active state
+- [ ] LEFT COL: 3 scenario blocks — letter+name left, probability% right, colour A=green B=blue C=red
+- [ ] LEFT COL: probability range (low-high) shown alongside point estimate
+- [ ] LEFT COL: thin horizontal bar at probability% width in scenario colour
+- [ ] LEFT COL: market implication box INSIDE each scenario block (left-bordered, border=scenario colour)
+- [ ] LEFT COL: divider then "WHO IS CREDIBLE?" section — actor rows with name, bar (width=credibility%), percentage
+- [ ] LEFT COL: "ARE ASSUMPTIONS HOLDING?" section — 4 rows with assumption text + FRAGILE/MEDIUM/SOLID badge
+- [ ] LEFT COL: FRAGILE warning box (red bg) if any assumption is FRAGILE
+- [ ] LEFT COL: Alternate branches — 2 cards side by side, branch label+title, A/B/C probabilities in colours
+- [ ] CENTRE COL: 4 metric cards in 2x2 grid (base prob blue, window days amber, source bias% amber, FRAGILE count red)
+- [ ] CENTRE COL: Signal volume SVG bar chart — 16 bars, first 12 blue, last 4 red if spike detected, y-axis from zero
+- [ ] CENTRE COL: Signal list max 6 rows — dot + text + meta (tag source weight_label) in 9px mono
+- [ ] CENTRE COL: Source bias horizontal bar — 3 segments (pro_narrative red, neutral green, anti_narrative blue) with % labels
+- [ ] CENTRE COL: Source bias warning text if pro_narrative or anti_narrative > 60%
+- [ ] RIGHT COL: Trip-wire cards — severity label + title (in severity colour) + condition + probability_update + analyst_action
+- [ ] RIGHT COL: Market movements — IF SCENARIO B and IF SCENARIO C tables with asset/direction arrow/target
+- [ ] RIGHT COL: Analyst actions — 4 numbered items in mono
+- [ ] INTEL CHAT: context strip (28px dark, mono text)
+- [ ] INTEL CHAT: message bubbles (analyst right-aligned, STRATEGOS left-aligned card)
+- [ ] INTEL CHAT: STRATEGOS response card format (situation + prob table + trip-wire + market implication)
+- [ ] INTEL CHAT: 3 static question chips from trip-wire titles
+- [ ] INTEL CHAT: 44px input field, send on Enter, placeholder response card (no backend call)

@@ -51,7 +51,7 @@ export const xAccounts = mysqlTable("x_accounts", {
   username: varchar("username", { length: 100 }).notNull(),
   displayName: varchar("displayName", { length: 255 }),
   position: int("position").notNull().default(1),
-  stance: mysqlEnum("stance", ["bullish", "bearish", "neutral", "unknown"]).notNull().default("unknown"),
+  stance: mysqlEnum("stance", ["neutral", "institutional", "pro-narrative", "official"]).notNull().default("neutral"),
   isActive: boolean("isActive").notNull().default(true),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
@@ -121,6 +121,7 @@ export const flaggedHeadlines = mysqlTable("flagged_headlines", {
   topic: varchar("topic", { length: 64 }),
   flaggedAt: timestamp("flaggedAt").defaultNow().notNull(),
   flaggedBy: varchar("flaggedBy", { length: 64 }),
+  analysisTag: varchar("analysisTag", { length: 100 }),
 });
 
 export type FlaggedHeadline = typeof flaggedHeadlines.$inferSelect;
@@ -131,7 +132,7 @@ export const newsletterSubscriptions = mysqlTable("newsletter_subscriptions", {
   id: int("id").autoincrement().primaryKey(),
   userId: int("userId").notNull().unique(),
   topics: json("topics").$type<string[]>().notNull().default([]),
-  frequency: mysqlEnum("frequency", ["daily", "weekly", "breaking"]).notNull().default("daily"),
+  frequency: mysqlEnum("frequency", ["daily", "twice_weekly", "weekly", "off"]).notNull().default("off"),
   isActive: boolean("isActive").notNull().default(true),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
@@ -139,3 +140,28 @@ export const newsletterSubscriptions = mysqlTable("newsletter_subscriptions", {
 
 export type NewsletterSubscription = typeof newsletterSubscriptions.$inferSelect;
 export type InsertNewsletterSubscription = typeof newsletterSubscriptions.$inferInsert;
+
+// STRATEGOS intelligence analyses — one record is active at a time
+export const strategosAnalyses = mysqlTable("strategos_analyses", {
+  id: int("id").autoincrement().primaryKey(),
+  topic: varchar("topic", { length: 255 }).notNull(),
+  confidence: mysqlEnum("confidence", ["HIGH", "MEDIUM", "LOW"]).notNull().default("MEDIUM"),
+  effectiveWindowDays: int("effectiveWindowDays").notNull().default(14),
+  isActive: boolean("isActive").notNull().default(false),
+  jsonPayload: json("jsonPayload").$type<Record<string, unknown>>().notNull(),
+  markdownFull: text("markdownFull"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type StrategosAnalysis = typeof strategosAnalyses.$inferSelect;
+export type InsertStrategosAnalysis = typeof strategosAnalyses.$inferInsert;
+
+// App settings — key-value store for admin-configurable settings
+export const appSettings = mysqlTable("app_settings", {
+  key: varchar("key", { length: 100 }).primaryKey(),
+  value: text("value"),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type AppSetting = typeof appSettings.$inferSelect;
