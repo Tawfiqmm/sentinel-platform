@@ -163,8 +163,8 @@ function CredibilityDot({ tier }: { tier: "tier1" | "tier2" | "tier3" }) {
   const labels = { tier1: "Tier 1 — High credibility", tier2: "Tier 2 — Moderate credibility", tier3: "Tier 3 — Opinion/narrative" };
   return (
     <span
-      className="w-1.5 h-1.5 rounded-full shrink-0 mt-0.5"
-      style={{ background: colors[tier], boxShadow: `0 0 3px ${colors[tier]}` }}
+      className="w-1.5 h-1.5 rounded-full shrink-0"
+      style={{ background: colors[tier], boxShadow: `0 0 4px ${colors[tier]}80`, marginTop: "3px", flexShrink: 0 }}
       title={labels[tier]}
     />
   );
@@ -224,13 +224,13 @@ function NewsHeadlineFeed({ onGoToAnalytics }: { onGoToAnalytics: () => void }) 
 
       {/* Topic tabs */}
       <div className="flex items-center gap-0 shrink-0 overflow-x-auto"
-        style={{ borderBottom: "1px solid oklch(0.18 0.012 260)", background: "oklch(0.095 0.009 260)" }}>
+        style={{ borderBottom: "1px solid oklch(0.18 0.012 260)", background: "oklch(0.08 0.008 260)" }}>
         {([...NEWS_TOPICS, { id: "flagged" as const, label: "Flagged" }]).map(t => (
           <button
             key={t.id}
             onClick={() => setTopic(t.id)}
             className={cn(
-              "px-3 py-1.5 text-[10px] font-medium transition-colors shrink-0 border-b-2 flex items-center gap-1",
+              "px-3 py-1.5 text-[10px] font-semibold uppercase tracking-widest transition-colors shrink-0 border-b-2 flex items-center gap-1",
               topic === t.id
                 ? t.id === "flagged" ? "text-amber-400 border-amber-400" : "text-foreground border-primary"
                 : "text-muted-foreground border-transparent hover:text-foreground"
@@ -265,7 +265,7 @@ function NewsHeadlineFeed({ onGoToAnalytics }: { onGoToAnalytics: () => void }) 
               const tier = getSourceTier(item.source);
               const isFlagged = flaggedUrls.has(item.link ?? "");
               return (
-                <div key={i} className="flex items-start gap-2 px-3 py-2 hover:bg-white/5 transition-colors group relative">
+                <div key={i} className="flex items-start gap-2 px-3 py-2 group relative" style={{ borderBottom: "1px solid oklch(0.12 0.01 260)" }} onMouseEnter={e => (e.currentTarget.style.background = "oklch(0.12 0.01 260)")} onMouseLeave={e => (e.currentTarget.style.background = "transparent")}>
                   {/* Credibility dot */}
                   <CredibilityDot tier={tier} />
                   <div className="flex-1 min-w-0">
@@ -274,7 +274,7 @@ function NewsHeadlineFeed({ onGoToAnalytics }: { onGoToAnalytics: () => void }) 
                         href={item.link}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[11px] font-medium text-foreground leading-snug group-hover:text-primary transition-colors line-clamp-2 flex-1"
+                        className="text-[11px] font-medium leading-snug transition-colors line-clamp-2 flex-1" style={{ color: "oklch(0.82 0.03 260)", fontFamily: "'Inter', sans-serif" }}
                       >
                         {item.title}
                       </a>
@@ -291,10 +291,10 @@ function NewsHeadlineFeed({ onGoToAnalytics }: { onGoToAnalytics: () => void }) 
                     </div>
                     <div className="flex items-center gap-1.5 mt-0.5">
                       {item.source && (
-                        <span className="text-[10px] text-muted-foreground truncate">{item.source}</span>
+                        <span className="text-[9px] font-mono uppercase tracking-widest shrink-0" style={{ color: "oklch(0.45 0.02 260)" }}>{item.source}</span>
                       )}
                       {item.pubDate && (
-                        <span className="text-[10px] text-muted-foreground shrink-0">{formatTime(item.pubDate)}</span>
+                        <span className="text-[9px] font-mono shrink-0" style={{ color: "oklch(0.38 0.015 260)" }}>{formatTime(item.pubDate)}</span>
                       )}
                     </div>
                   </div>
@@ -762,9 +762,9 @@ function IntelligencePanel() {
           <div className="grid grid-cols-3 gap-0" style={{ height: "100%" }}>
 
             {/* ─── LEFT COLUMN: What happens next? ───────────────────────────────────────── */}
-            <div className="overflow-y-auto p-2 space-y-3" style={{ borderRight: "1px solid #1e2d40", height: "100%" }}>
+            <div className="overflow-y-auto space-y-3" style={{ borderRight: "1px solid #1e2d40", height: "100%", padding: "10px 12px" }}>
 
-              <p className="text-[9px] font-bold uppercase tracking-widest" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>What happens next?</p>
+              <p style={{ fontFamily: "'Syne', sans-serif", fontSize: "9px", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px", color: "#3d5269", marginBottom: "10px" }}>WHAT HAPPENS NEXT?</p>
 
               {/* Scenario blocks */}
               {scenarios.map(s => {
@@ -880,9 +880,9 @@ function IntelligencePanel() {
             </div>{/* end LEFT column */}
 
             {/* ─── CENTRE COLUMN: What does the signal layer show? ────────────────────── */}
-            <div className="overflow-y-auto p-2 space-y-3" style={{ borderRight: "1px solid #1e2d40", height: "100%" }}>
+            <div className="overflow-y-auto space-y-3" style={{ borderRight: "1px solid #1e2d40", height: "100%", padding: "10px 12px" }}>
 
-              <p className="text-[9px] font-bold uppercase tracking-widest" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>What does the signal layer show?</p>
+              <p style={{ fontFamily: "'Syne', sans-serif", fontSize: "9px", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.5px", color: "#3d5269", marginBottom: "10px" }}>WHAT DOES THE SIGNAL LAYER SHOW?</p>
 
               {/* 4 metric cards in 2x2 grid */}
               <div className="grid grid-cols-2 gap-1.5">
@@ -1307,6 +1307,7 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
   // ── Viewport height calculation ────────────────────────────────────────────
   // statusBar(28) + navBar(44) + marketStrip(32) = 104px chrome
   const CHROME_H = 104;
+  // Hide Markets on Analytics tab — full-height Intelligence Panel needs the space
 
   return (
     <div className="flex flex-col" style={{ height: "100dvh", background: "oklch(0.08 0.008 260)", overflow: "hidden" }}>
@@ -1314,9 +1315,9 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
       {/* ── 1. Status Bar (28px) ─────────────────────────────────────────────── */}
       <div
         className="flex items-center gap-3 px-3 shrink-0"
-        style={{ height: "28px", background: "oklch(0.065 0.006 260)", borderBottom: "1px solid oklch(0.14 0.012 260)" }}
+        style={{ height: "28px", background: "oklch(0.055 0.005 260)", borderBottom: "1px solid oklch(0.14 0.012 260)" }}
       >
-                {/* Market price ticker — fills most of the bar */}
+        {/* Market price ticker — fills most of the bar */}
         <div className="flex-1 overflow-hidden">
           <MarketPriceTicker />
         </div>
@@ -1326,8 +1327,9 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
             <div className="w-px h-3 shrink-0" style={{ background: "oklch(0.20 0.015 260)" }} />
             <div className="flex items-center gap-1 shrink-0">
               <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: "#ff3b30", boxShadow: "0 0 4px #ff3b30" }} />
-              <span className="text-[10px] text-muted-foreground">
-                <span className="text-foreground font-medium">{conflictEventCount}</span> events
+              <span className="font-mono" style={{ fontSize: "10px", color: "oklch(0.55 0.02 260)" }}>
+                <span style={{ color: "#ff3b30", fontWeight: 700 }}>{conflictEventCount}</span>
+                <span style={{ color: "oklch(0.38 0.015 260)" }}> events</span>
               </span>
             </div>
           </>
@@ -1360,8 +1362,8 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
             <Tv2 className="w-3.5 h-3.5 text-white" />
           </div>
           <div>
-            <h1 className="text-xs font-bold text-foreground tracking-wide leading-tight">Sentinel</h1>
-            <p className="text-[9px] text-muted-foreground leading-tight">Live Intelligence</p>
+            <h1 className="text-xs font-bold tracking-widest uppercase leading-tight" style={{ fontFamily: "'Syne', sans-serif", color: "oklch(0.92 0.02 260)" }}>Sentinel</h1>
+            <p className="text-[9px] leading-tight" style={{ color: "oklch(0.40 0.02 260)", fontFamily: "'JetBrains Mono', monospace" }}>LIVE INTELLIGENCE</p>
           </div>
         </div>
 
@@ -1377,12 +1379,12 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
               key={tab.id}
               onClick={() => setLeftPanel(tab.id)}
               className={cn(
-                "flex items-center gap-1.5 px-3 text-xs font-medium transition-all border-b-2",
+                "flex items-center gap-1.5 px-3 text-[11px] font-semibold uppercase tracking-widest transition-all border-b-2",
                 leftPanel === tab.id
                   ? "text-foreground border-primary"
                   : "text-muted-foreground border-transparent hover:text-foreground"
               )}
-              style={{ background: leftPanel === tab.id ? "oklch(0.65 0.18 250 / 0.08)" : "transparent" }}
+              style={{ background: leftPanel === tab.id ? "oklch(0.65 0.18 250 / 0.08)" : "transparent", fontFamily: "'Syne', sans-serif" }}
             >
               <span className={leftPanel === tab.id ? "text-primary" : "text-muted-foreground"}>{tab.icon}</span>
               {tab.label}
@@ -1412,9 +1414,9 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
 
         {/* STRATEGOS Active badge */}
         <div className="flex items-center gap-1.5 px-3 border-r shrink-0" style={{ borderColor: "oklch(0.20 0.015 260)" }}>
-          <span className="w-1.5 h-1.5 rounded-full shrink-0 animate-pulse" style={{ background: "oklch(0.65 0.18 250)", boxShadow: "0 0 4px oklch(0.65 0.18 250)" }} />
-          <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "oklch(0.65 0.18 250)" }}>STRATEGOS</span>
-          <span className="text-[9px] text-muted-foreground">Active</span>
+          <span className="w-1.5 h-1.5 rounded-full shrink-0 strategos-dot" style={{ background: "#34d399", boxShadow: "0 0 6px #34d39980" }} />
+          <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#34d399", fontFamily: "'Syne', sans-serif" }}>STRATEGOS</span>
+          <span className="text-[9px]" style={{ color: "oklch(0.40 0.02 260)" }}>Active</span>
         </div>
 
         {/* Right panel tabs */}
@@ -1427,12 +1429,12 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
               key={String(tab.id)}
               onClick={() => setMapExpanded(tab.id)}
               className={cn(
-                "flex items-center gap-1.5 px-3 text-xs font-medium transition-all border-b-2",
+                "flex items-center gap-1.5 px-3 text-[11px] font-semibold uppercase tracking-widest transition-all border-b-2",
                 mapExpanded === tab.id
                   ? "text-foreground border-primary"
                   : "text-muted-foreground border-transparent hover:text-foreground"
               )}
-              style={{ background: mapExpanded === tab.id ? "oklch(0.65 0.18 250 / 0.08)" : "transparent" }}
+              style={{ background: mapExpanded === tab.id ? "oklch(0.65 0.18 250 / 0.08)" : "transparent", fontFamily: "'Syne', sans-serif" }}
             >
               <span className={mapExpanded === tab.id ? "text-primary" : "text-muted-foreground"}>{tab.icon}</span>
               {tab.label}
@@ -1648,12 +1650,15 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
             />
           </div>
 
-          {/* Markets — Option B: instrument strip + full-height single chart */}
-          {!mapExpanded && (
+          {/* Markets — hidden on Analytics tab; shown on all other tabs */}
+          {!mapExpanded && leftPanel !== "analytics" && (
             <div className="flex-1 overflow-hidden flex flex-col" style={{ minHeight: 0 }}>
               <PanelHeader
                 icon={<TrendingUp className="w-3.5 h-3.5" />}
                 label="Markets"
+                badge={
+                  <span className="text-[9px] font-mono uppercase tracking-widest" style={{ color: "oklch(0.40 0.02 260)" }}>MARKETS</span>
+                }
               />
               {marketsLoading ? (
                 <div className="flex items-center justify-center h-24 gap-2 text-muted-foreground">
@@ -1699,13 +1704,13 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
                                 background: isSelected ? "oklch(0.13 0.012 260)" : "transparent",
                                 borderRight: "1px solid oklch(0.18 0.012 260)",
                                 borderBottom: isSelected ? "2px solid oklch(0.65 0.18 250)" : "2px solid transparent",
-                                minWidth: "100px",
+                                minWidth: "88px",
                               }}
                             >
                               <div className="flex items-center gap-1.5 w-full">
                                 <span
-                                  className="text-[11px] font-bold truncate"
-                                  style={{ color: isSelected ? "oklch(0.85 0.05 260)" : "oklch(0.55 0.03 260)" }}
+                                  className="text-[10px] font-bold uppercase tracking-widest truncate"
+                                  style={{ color: isSelected ? "oklch(0.85 0.05 260)" : "oklch(0.45 0.02 260)", fontFamily: "'JetBrains Mono', monospace" }}
                                 >
                                   {chart.title}
                                 </span>
@@ -1721,10 +1726,10 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
                                 )}
                               </div>
                               {price && (
-                                <span className="text-[13px] font-bold text-foreground leading-tight mt-0.5">{price}</span>
+                                <span className="text-[13px] font-bold leading-tight mt-0.5" style={{ fontFamily: "'JetBrains Mono', monospace", color: "oklch(0.92 0.02 260)" }}>{price}</span>
                               )}
                               {pct && (
-                                <span className="text-[10px] font-medium leading-tight" style={{ color: dirColor }}>{pct}</span>
+                                <span className="text-[10px] font-mono leading-tight" style={{ color: dirColor }}>{pct}</span>
                               )}
                               {sparkPoints.length > 1 && (
                                 <div className="w-full mt-1" style={{ height: "24px" }}>

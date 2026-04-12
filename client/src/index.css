@@ -147,6 +147,7 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    font-size: 12px;
   }
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
@@ -167,13 +168,16 @@
     box-shadow: 0 0 0 1px oklch(0.65 0.18 250 / 0.3), 0 4px 24px oklch(0.65 0.18 250 / 0.08);
   }
 
-  /* Live badge pulse */
+  /* Live badge pulse — 1.4s per spec */
   @keyframes live-pulse {
     0%, 100% { opacity: 1; }
-    50% { opacity: 0.5; }
+    50% { opacity: 0.4; }
+  }
+  .live-dot {
+    animation: live-pulse 1.4s ease-in-out infinite;
   }
   .live-badge {
-    animation: live-pulse 2s ease-in-out infinite;
+    animation: live-pulse 1.4s ease-in-out infinite;
   }
 
   /* Custom scrollbar — 3px per spec */
@@ -197,10 +201,10 @@
     color: #7a95b0;
   }
 
-  /* Sentinel probability number */
+  /* Sentinel probability number — 28px per spec */
   .s-prob {
     font-family: 'JetBrains Mono', monospace;
-    font-size: 14px;
+    font-size: 28px;
     font-weight: 500;
   }
 
@@ -227,13 +231,33 @@
     font-weight: 500;
   }
 
-  /* Strategos active badge pulse */
+  /* Strategos active badge pulse — green dot 2s */
   @keyframes strategos-pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.4; }
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.85); }
   }
   .strategos-dot {
     animation: strategos-pulse 2s ease-in-out infinite;
+  }
+
+  /* Sentinel hover card utility */
+  .s-card-hover {
+    transition: background 0.12s ease;
+    cursor: pointer;
+  }
+  .s-card-hover:hover {
+    background: #0d1219 !important;
+  }
+
+  /* Sentinel section label: 9px Syne 500 uppercase */
+  .s-section-label {
+    font-family: 'Syne', sans-serif;
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #3d5269;
+    margin-bottom: 10px;
   }
 
   /**

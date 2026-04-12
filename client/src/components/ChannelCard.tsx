@@ -1,7 +1,7 @@
 import type { Channel } from "../../../drizzle/schema";
 import { trpc } from "@/lib/trpc";
 import { useRef, useState, useCallback } from "react";
-import { Volume2, VolumeX, Maximize2, Power, Headphones, Info } from "lucide-react";
+import { Volume2, VolumeX, Maximize2, Power, Headphones } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -17,7 +17,6 @@ interface ChannelCardProps {
 export default function ChannelCard({ channel, isSoloed, soloChannelId, onSolo, onClearSolo }: ChannelCardProps) {
   const [volume, setVolume] = useState(80);
   const [isMuted, setIsMuted] = useState(false);
-  const [showInfo, setShowInfo] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const utils = trpc.useUtils();
 
@@ -44,17 +43,24 @@ export default function ChannelCard({ channel, isSoloed, soloChannelId, onSolo, 
   return (
     <div className={cn(
       "relative flex flex-col overflow-hidden transition-all duration-300 h-full",
-      isOff ? "opacity-50" : "",
       isSoloed && "ring-1 ring-primary/70",
-      !isOff && "channel-card-active"
-    )} style={{ background: "oklch(0.12 0.01 260)" }}>
+    )} style={{ background: "#0d1219" }}>
 
-      {/* Video */}
+      {/* Video / Offline card */}
       <div className="relative w-full flex-1" style={{ minHeight: 0 }}>
         {isOff ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
-            <Power className="w-6 h-6 text-muted-foreground" />
-            <span className="text-xs text-muted-foreground">Off</span>
+          /* Offline card — same dimensions as live embed */
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5" style={{ background: "#0d1219" }}>
+            <span style={{ fontFamily: "'Inter', sans-serif", fontSize: "11px", color: "#7a95b0" }}>{channel.title}</span>
+            <span style={{ fontFamily: "'Inter', sans-serif", fontSize: "10px", color: "#3d5269" }}>Stream offline</span>
+            <a
+              href={`https://www.youtube.com/channel/${channel.videoId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: "9px", color: "#4a9eff", textDecoration: "underline" }}
+            >
+              Check channel →
+            </a>
           </div>
         ) : (
           <iframe
@@ -67,38 +73,68 @@ export default function ChannelCard({ channel, isSoloed, soloChannelId, onSolo, 
             frameBorder="0"
           />
         )}
-        {/* Badges */}
+
+        {/* LIVE badge — spec: 8px JetBrains Mono · #ff5555 text · rgba(255,85,85,0.15) bg · 1px border · 5px pulsing dot */}
         {!isOff && (
-          <div className="absolute top-1.5 left-1.5 flex items-center gap-1 bg-red-600/90 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full pointer-events-none">
-            <span className="live-badge w-1 h-1 rounded-full bg-white inline-block" />
+          <div
+            className="absolute top-1.5 left-1.5 flex items-center gap-1 pointer-events-none"
+            style={{
+              fontFamily: "'JetBrains Mono', monospace",
+              fontSize: "8px",
+              textTransform: "uppercase",
+              color: "#ff5555",
+              background: "rgba(255,85,85,0.15)",
+              border: "1px solid rgba(255,85,85,0.3)",
+              padding: "2px 6px",
+              borderRadius: "2px",
+            }}
+          >
+            <span className="live-pulse rounded-full shrink-0" style={{ width: "5px", height: "5px", background: "#ff5555", display: "inline-block" }} />
             LIVE
           </div>
         )}
+
         {isSoloed && (
-          <div className="absolute top-1.5 right-1.5 bg-primary/90 text-primary-foreground text-[10px] font-bold px-1.5 py-0.5 rounded-full pointer-events-none">
+          <div
+            className="absolute top-1.5 right-1.5 pointer-events-none"
+            style={{
+              fontFamily: "'JetBrains Mono', monospace",
+              fontSize: "8px",
+              textTransform: "uppercase",
+              color: "#4a9eff",
+              background: "rgba(74,158,255,0.15)",
+              border: "1px solid rgba(74,158,255,0.3)",
+              padding: "2px 6px",
+              borderRadius: "2px",
+            }}
+          >
             SOLO
-          </div>
-        )}
-        {/* Info overlay */}
-        {showInfo && (
-          <div className="absolute inset-x-0 bottom-0 p-2 text-xs"
-            style={{ background: "oklch(0.10 0.01 260 / 0.92)", backdropFilter: "blur(6px)" }}>
-            <p className="font-semibold text-foreground truncate">{channel.title}</p>
-            {channel.description && <p className="text-muted-foreground mt-0.5 line-clamp-2">{channel.description}</p>}
           </div>
         )}
       </div>
 
       {/* Controls bar */}
-      <div className="flex items-center gap-1.5 px-2 py-1.5 border-t border-border/30 shrink-0"
-        style={{ background: "oklch(0.11 0.01 260)" }}>
-        <span className="flex-1 text-[11px] font-semibold text-foreground truncate min-w-0">{channel.title}</span>
+      <div
+        className="flex items-center shrink-0"
+        style={{ gap: "8px", padding: "4px 8px", borderTop: "1px solid #1e2d40", background: "#0a0e14" }}
+      >
+        {/* Channel name */}
+        <span
+          className="flex-1 truncate min-w-0"
+          style={{ fontFamily: "'Inter', sans-serif", fontSize: "10px", fontWeight: 400, color: "#7a95b0" }}
+        >
+          {channel.title}
+        </span>
 
         {/* Volume */}
-        <button onClick={() => setIsMuted(m => !m)}
-          className={cn("p-0.5 rounded transition-colors shrink-0",
-            isMuted || isForceMuted ? "text-muted-foreground" : "text-foreground hover:text-primary")}>
-          {isMuted || effectiveVolume === 0 ? <VolumeX className="w-3 h-3" /> : <Volume2 className="w-3 h-3" />}
+        <button
+          onClick={() => setIsMuted(m => !m)}
+          className="p-0.5 rounded transition-colors shrink-0 cursor-pointer"
+          style={{ color: "#3d5269" }}
+          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.color = "#7a95b0"; }}
+          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.color = "#3d5269"; }}
+        >
+          {isMuted || effectiveVolume === 0 ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
         </button>
         <div className="w-12 shrink-0">
           <Slider min={0} max={100} step={1} value={[volume]}
@@ -106,30 +142,37 @@ export default function ChannelCard({ channel, isSoloed, soloChannelId, onSolo, 
         </div>
 
         {/* Solo */}
-        <button onClick={handleSolo}
-          className={cn("p-0.5 rounded transition-colors shrink-0",
-            isSoloed ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
-          <Headphones className="w-3 h-3" />
-        </button>
-
-        {/* Info */}
-        <button onClick={() => setShowInfo(s => !s)}
-          className={cn("p-0.5 rounded transition-colors shrink-0",
-            showInfo ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
-          <Info className="w-3 h-3" />
+        <button
+          onClick={handleSolo}
+          className="p-0.5 rounded transition-colors shrink-0 cursor-pointer"
+          style={{ color: isSoloed ? "#4a9eff" : "#3d5269" }}
+          onMouseEnter={e => { if (!isSoloed) (e.currentTarget as HTMLElement).style.color = "#7a95b0"; }}
+          onMouseLeave={e => { if (!isSoloed) (e.currentTarget as HTMLElement).style.color = "#3d5269"; }}
+        >
+          <Headphones className="w-3.5 h-3.5" />
         </button>
 
         {/* Fullscreen */}
-        <button onClick={handleFullscreen} disabled={isOff}
-          className="p-0.5 rounded text-muted-foreground hover:text-foreground transition-colors disabled:opacity-30 shrink-0">
-          <Maximize2 className="w-3 h-3" />
+        <button
+          onClick={handleFullscreen}
+          disabled={isOff}
+          className="p-0.5 rounded transition-colors disabled:opacity-30 shrink-0 cursor-pointer"
+          style={{ color: "#3d5269" }}
+          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.color = "#7a95b0"; }}
+          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.color = "#3d5269"; }}
+        >
+          <Maximize2 className="w-3.5 h-3.5" />
         </button>
 
         {/* Power */}
-        <button onClick={handleToggle}
-          className={cn("p-0.5 rounded transition-colors shrink-0",
-            isOff ? "text-muted-foreground hover:text-green-400" : "text-foreground hover:text-destructive")}>
-          <Power className="w-3 h-3" />
+        <button
+          onClick={handleToggle}
+          className="p-0.5 rounded transition-colors shrink-0 cursor-pointer"
+          style={{ color: isOff ? "#3d5269" : "#3d5269" }}
+          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.color = isOff ? "#34d399" : "#ff5555"; }}
+          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.color = "#3d5269"; }}
+        >
+          <Power className="w-3.5 h-3.5" />
         </button>
       </div>
     </div>

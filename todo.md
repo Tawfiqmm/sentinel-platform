@@ -340,3 +340,103 @@
 - [ ] INTEL CHAT: STRATEGOS response card format (situation + prob table + trip-wire + market implication)
 - [ ] INTEL CHAT: 3 static question chips from trip-wire titles
 - [ ] INTEL CHAT: 44px input field, send on Enter, placeholder response card (no backend call)
+
+## Sentinel v3 Visual Polish (pasted_content_2.txt)
+
+### Systemic changes
+- [ ] Base body text 12px throughout (paragraphs, descriptions, narrative text)
+- [ ] Uniform 12px padding in every panel/column container, 10px 12px for cards
+- [ ] Consistent hover: #0d1219 background on card hover, icon #3d5269→#7a95b0, cursor pointer
+
+### Status Bar
+- [ ] Instrument name 9px JetBrains Mono uppercase #3d5269
+- [ ] Price 11px JetBrains Mono 500 weight #f0f4f8
+- [ ] Change % 10px JetBrains Mono 400 weight green/red
+- [ ] Divider 1px solid #1e2d40 with 12px padding each side
+- [ ] UTC clock HH:MM 11px #c8d6e5, seconds :SS 9px #3d5269
+- [ ] Conflict count: number 11px #f0f4f8 · "CONFLICT EVENTS" 9px uppercase #3d5269 · "· ACLED" 8px #3d5269
+
+### Navigation Bar
+- [ ] Active tab underline 2px #4a9eff width of text only (not full button)
+- [ ] Active tab 12px Syne 500 #4a9eff, inactive 12px Syne 400 #7a95b0, hover #c8d6e5
+- [ ] Tab icons 14px · 5px gap before text · vertically centred
+- [ ] STRATEGOS badge: green pulse 2s · 9px JetBrains Mono · 3px 10px padding · rgba(74,158,255,0.08) bg · 1px rgba(74,158,255,0.2) border
+- [ ] User avatar 28px · #1a3a5c bg · 11px Syne 500 white initial
+
+### Headlines Tab
+- [ ] Filter tabs 10px Syne 400 · 10px horizontal padding · 10px gap · active 2px blue underline #4a9eff · inactive #7a95b0
+- [ ] Flagged tab count badge 8px JetBrains Mono white on #ff5555 · border-radius 8px · 1px 5px padding · superscript
+- [ ] Credibility dot 6px circle · 6px margin-right · green=Tier1 · amber=Tier2 · red=Tier3
+- [ ] Headline card min-height 52px · padding 10px 12px · border-bottom 0.5px #1e2d40 · hover #0d1219
+- [ ] Source+timestamp one line: source 10px Inter 500 #7a95b0 · middot #3d5269 · timestamp 9px JetBrains Mono #3d5269
+- [ ] Headline text 12px Inter 400 #c8d6e5 · hover #f0f4f8 · line-height 1.4 · max 2 lines ellipsis
+- [ ] Analysis pill 9px JetBrains Mono · 2px 8px padding · border-radius 3px · rgba(74,158,255,0.15) bg · 1px rgba(74,158,255,0.3) border · #4a9eff text
+- [ ] External link + flag icons 12px · 8px gap · #3d5269 rest · #7a95b0 on card hover
+
+### Live Video Tab
+- [ ] Analysis banner: rgba(74,158,255,0.08) bg · border-bottom 1px rgba(74,158,255,0.15) · dot #4a9eff · text 9px JetBrains Mono #c8d6e5 · "View →" #4a9eff
+- [ ] LIVE badge: 8px JetBrains Mono · #ff5555 text · rgba(255,85,85,0.15) bg · 1px rgba(255,85,85,0.3) border · 2px 6px padding · border-radius 2px · 5px pulsing red dot 1.4s
+- [ ] Channel name 10px Inter 400 #7a95b0
+- [ ] Control icons 14px · 8px gap · #3d5269 rest · #7a95b0 hover
+- [ ] Offline card: same dimensions as live card · #0d1219 bg · channel name 11px Inter #7a95b0 · "Stream offline" 10px Inter #3d5269 · "Check channel →" 9px #4a9eff underlined
+- [ ] Broadcast Mode button: 10px Inter #7a95b0 · transparent bg · 1px #1e2d40 border · border-radius 4px · 5px 12px padding. Active: rgba(74,158,255,0.12) bg · 1px rgba(74,158,255,0.4) border · #4a9eff text
+
+### Social Signals Tab
+- [ ] All/High Signal toggle: 10px Syne · 28px height · 0 12px padding · border-radius 4px. Inactive: transparent · 1px #1e2d40 · #7a95b0. Active: rgba(74,158,255,0.12) bg · 1px rgba(74,158,255,0.4) border · #4a9eff
+- [ ] Stance badge: 9px JetBrains Mono 500 uppercase · 2px 7px padding · border-radius 3px. Neutral: #888780/rgba(136,135,128,0.12)/rgba(136,135,128,0.25). Institutional: blue. Pro-Narrative: amber. Official: green
+- [ ] Account header: name 11px Inter 500 #f0f4f8 · handle 9px JetBrains Mono #3d5269 · stance badge · icons right. 6px gaps
+- [ ] Tweet card min 72px · 10px 12px padding · border-bottom 0.5px #1e2d40 · hover #0d1219. Text 11px Inter 400 #c8d6e5 line-height 1.5 max 3 lines
+- [ ] Engagement row: heart/retweet/comment 9px JetBrains Mono #3d5269 · reach 9px JetBrains Mono #7a95b0
+- [ ] Flagged dot 5px circle #4a9eff · absolute 6px top 6px right
+- [ ] Column divider 1px solid #1e2d40 full height
+
+### Analytics Situation Bar
+- [ ] Title 13px Syne 500 #f0f4f8
+- [ ] Confidence badge: HIGH=#34d399/rgba(52,211,153,0.12)/rgba(52,211,153,0.25). MEDIUM=amber. LOW=red. 9px JetBrains Mono 500 · 3px 8px · border-radius 3px
+- [ ] Methodology note 9px JetBrains Mono 400 #3d5269 letter-spacing 0.3px
+- [ ] Effective window pill: amber if <14d · red if <7d · triangle icon · 9px JetBrains Mono 500. No pill if ≥14d
+- [ ] Updated timestamp 9px JetBrains Mono #3d5269 far right
+- [ ] Bar height 44px · border-bottom 1px #1e2d40
+
+### Analytics Sub-View Toggle
+- [ ] Strip height 36px · border-bottom 1px #1e2d40 · 0 12px padding
+- [ ] Active 12px Syne 500 #4a9eff · 2px blue underline · no fill
+- [ ] Inactive 12px Syne 400 #7a95b0 · no underline
+- [ ] Hover #c8d6e5 · 20px gap between buttons
+
+### Analytics Left Column
+- [ ] Section label 9px Syne 500 uppercase letter-spacing 0.5px #3d5269 margin-bottom 10px
+- [ ] Probability number 28px JetBrains Mono 500 scenario colour
+- [ ] Scenario name 12px Syne 500 scenario colour 80% opacity
+- [ ] Range 9px JetBrains Mono 400 #3d5269
+- [ ] Colour bar 5px height border-radius 2px margin 6px 0
+- [ ] Narrative text 10px Inter 400 #7a95b0 line-height 1.4 max 3 lines
+- [ ] Market implication box: #07090d bg · border-left 2px scenario colour · border-radius 3px · 8px 10px padding. 3-row table: asset 10px Inter #7a95b0 left · arrow 14px scenario colour centre · target 11px JetBrains Mono #c8d6e5 right. Row gap 4px
+- [ ] Actor credibility row: name 10px Inter #c8d6e5 82px · track 5px with tick marks at 25/50/75% · fill bar colour · % 10px JetBrains Mono 500 bar colour 32px right. Row height 22px gap 6px
+- [ ] Assumption badge LEFT of text · 58px fixed width. FRAGILE=#ff5555/rgba(255,85,85,0.12)/rgba(255,85,85,0.25). MEDIUM=amber. SOLID=green. Text 10px Inter #c8d6e5
+- [ ] Warning box: rgba(255,85,85,0.08) bg · border-left 3px #ff5555 · 10px Inter 500 #ff5555 · 8px 10px padding
+- [ ] Branch cards side by side 8px gap. #0d1219 bg · 1px #1e2d40 border · border-radius 5px · 10px 12px padding. Label 9px JetBrains Mono uppercase #3d5269. Title 11px Syne 500 #ff5555. Probs: A=#34d399 B=#4a9eff C=#ff5555 10px JetBrains Mono 500 12px gap
+
+### Analytics Centre Column
+- [ ] Metric cards: #131a24 bg · border-radius 6px · 10px 12px padding · 8px gap. Label 9px Syne uppercase #3d5269. Value 18px JetBrains Mono 500 semantic colour. Sub-label 9px Inter #3d5269
+- [ ] Signal volume: 16 bars 48px container · 2px gaps · first 12 #4a9eff 70% · last 4 #ff5555 80% · min bar 2px · 5 time labels 8px JetBrains Mono #3d5269. Caption 9px Inter #3d5269
+- [ ] Signal row: dot 5px · text 10px Inter #c8d6e5 line-height 1.4 · meta: tag+source 9px JetBrains Mono #3d5269 · weight micro-pill. Row gap 8px · 0.5px divider
+- [ ] Source bias bar 8px height border-radius 4px. Labels 9px JetBrains Mono matching colours. Warning state: border-left 2px #ffb340 · rgba(255,179,64,0.06) bg · warning text 10px Inter 500 #ffb340
+
+### Analytics Right Column
+- [ ] Trip-wire card 10px 12px padding · 8px gap. 3 zones with 0.5px dividers. Zone1: severity 9px JetBrains Mono uppercase severity colour · title 10px Inter 500 severity colour. Zone2: CONDITION label 9px #3d5269 · text 10px Inter #7a95b0. IF TRIGGERED label 9px severity colour 70% · text 10px Inter #c8d6e5. ACTION label 9px #3d5269 · text 10px Inter 500 #c8d6e5
+- [ ] Market movements label "IF SCENARIO B (41%)" 9px JetBrains Mono uppercase #4a9eff · margin-top 14px. Rows: asset 10px Inter #7a95b0 · arrow 12px scenario colour · target 11px JetBrains Mono #c8d6e5. Row gap 5px · 0.5px divider
+- [ ] Analyst actions: number 10px JetBrains Mono #3d5269 18px fixed · text 10px Inter #c8d6e5 line-height 1.4. Gap 8px · 0.5px divider
+
+### Analytics Markets
+- [ ] Remove Markets widget from Analytics tab only (conditional render on active tab)
+
+### Conflict Map
+- [ ] CONFLICT MAP header: 10px Syne 500 uppercase letter-spacing 0.5px #7a95b0 · map icon 12px · 6px gap
+- [ ] Event legend: 9px Inter #c8d6e5 · 7px dot · 8px gap between items · 8px padding · rgba(7,9,13,0.75) bg
+- [ ] Map collapse chevron 20px×20px · #3d5269 rest · #7a95b0 hover
+
+### Markets Section
+- [ ] Instrument selector: 3 lines per button — name 10px Syne 400 top · price 10px JetBrains Mono 500 middle · change 9px semantic colour bottom. Active: 2px blue underline text-primary. Inactive: text-muted. Hover: text-secondary
+- [ ] Timeframe buttons 10px JetBrains Mono · #3d5269 rest · #f0f4f8 active · 2px blue underline active
+- [ ] MARKETS header: same as CONFLICT MAP header
