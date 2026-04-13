@@ -750,7 +750,7 @@ function IntelligencePanel() {
     topic?: string; confidence?: string; effective_window_days?: number;
     updated_at?: string; fulcrum_constraint?: string; methodology_note?: string;
     source_bias?: { pro_narrative: number; neutral: number; anti_narrative: number };
-    scenarios?: Array<{ id: string; name: string; driver: string; probability: number; probability_range_low: number; probability_range_high: number; window: string; is_base: boolean; market_implication: string }>;
+    scenarios?: Array<{ id: string; name: string; driver: string; probability: number; probability_range_low: number; probability_range_high: number; window: string; is_base: boolean; market_implication: string | Array<{ asset: string; direction: string; target: string }> }>;
     tripwires?: Array<{ severity: string; title: string; condition: string; scenario_signal: string; probability_update: string; analyst_action: string }>;
     assumptions?: Array<{ text: string; status: string }>;
     alternate_branches?: Array<{ label: string; title: string; probabilities: Record<string, number> }>;
@@ -867,17 +867,7 @@ function IntelligencePanel() {
                 Updated: {new Date(p.updated_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
               </span>
             )}
-            {user?.role === "admin" && (
-              <button
-                onClick={() => setCloseDialogOpen(true)}
-                className="flex items-center gap-1 text-[9px] px-2 py-0.5 rounded shrink-0 transition-colors"
-                style={{ background: "#1e2d4044", border: "1px solid #1e2d40", color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}
-                title="Close analysis and record calibration"
-              >
-                <Lock className="w-2.5 h-2.5" />
-                Close
-              </button>
-            )}
+            {/* Close analysis button removed from situation bar — accessible via Admin Panel only */}
           </>
         ) : (
           <span className="text-[10px]" style={{ color: "#7a95b0" }}>No active analysis — contact admin</span>
@@ -990,10 +980,10 @@ function IntelligencePanel() {
                       <div className="flex items-center justify-between" style={{ minHeight: "32px" }}>
                         <div className="flex flex-col gap-0.5">
                           <span className="text-[10px] font-bold" style={{ color: col }}>{s.id}</span>
-                          <span className="text-[9px] font-semibold leading-tight" style={{ color: col, maxWidth: "90px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.name}</span>
+                          <span className="text-[9px] font-semibold leading-snug" style={{ color: col, maxWidth: "90px", wordBreak: "break-word", whiteSpace: "normal", lineHeight: "1.2" }}>{s.name}</span>
                         </div>
                         {/* 28px JetBrains Mono probability — dominant per spec */}
-                        <span style={{ color: col, fontSize: "28px", fontFamily: "'JetBrains Mono', monospace", fontWeight: 500, lineHeight: "1", letterSpacing: "-0.5px", display: "block", flexShrink: 0 }}>{s.probability}%</span>
+                        <span className="scenario-probability" style={{ color: col, fontSize: "28px", fontFamily: "'JetBrains Mono', monospace", fontWeight: 500, lineHeight: "1", letterSpacing: "-0.5px", display: "block", flexShrink: 0 }}>{s.probability}%</span>
                       </div>
                     </div>
                     {/* Probability range + bar */}
@@ -1011,28 +1001,30 @@ function IntelligencePanel() {
                     <div className="px-2 pb-1.5">
                       <p className="text-[9px] leading-snug" style={{ color: "#c8d6e5" }}>{s.driver}</p>
                     </div>
-                    {/* Market implication — Option A: 2-column (asset left, outcome right, colour-coded) */}
+                    {/* Market implication — structured array renderer */}
                     {(() => {
-                      const raw = s.market_implication ?? "";
-                      // Split on " · " first (our canonical separator), then "; "
-                      const sep = raw.includes(" · ") ? " · " : "; ";
-                      const items = raw.split(sep).map(x => x.trim()).filter(Boolean);
+                      type MktItem = { asset: string; direction: string; target: string };
+                      const impl = s.market_implication;
+                      const items: MktItem[] = Array.isArray(impl)
+                        ? (impl as MktItem[])
+                        : typeof impl === 'string' && impl
+                          ? (impl as string).split(/\s·\s|;\s*/).filter(Boolean).map((part: string) => {
+                              const halves = part.split(' · ');
+                              return halves.length >= 2
+                                ? { asset: halves[0].trim(), direction: 'neutral', target: halves.slice(1).join(' · ').trim() }
+                                : { asset: '', direction: 'neutral', target: part.trim() };
+                            })
+                          : [];
+                      if (!items.length) return null;
                       return (
                         <div className="mx-2 mb-2 rounded" style={{ borderLeft: `2px solid ${col}`, background: "#07090d" }}>
-                          {items.map((item, idx) => {
-                            // Detect direction from keywords for colour coding
-                            const lc = item.toLowerCase();
-                            const isUp = /\bstabilis|\breopens|\boutperform|\bgain|\bstrengthen|\bappreciat|\brises?|\bup\b|\+/.test(lc);
-                            const isDown = /\bweaken|\bdeclin|\brisk.?off|\bsell.?off|\bflight|\bfalls?|\bdown\b|\bfreeze|\bsanction/.test(lc);
-                            const outcomeColor = isUp ? "#34d399" : isDown ? "#f87171" : "#f59e0b";
-                            // Split at " · " within the item (asset · outcome) or use the whole item as outcome
-                            const parts = item.split(" · ");
-                            const assetName = parts.length >= 2 ? parts[0].trim() : "";
-                            const outcome = parts.length >= 2 ? parts.slice(1).join(" · ").trim() : item;
+                          {items.map((item: MktItem, idx: number) => {
+                            const outcomeColor = item.direction === 'up' ? "#34d399" : item.direction === 'down' ? "#f87171" : "#f59e0b";
+                            const arrow = item.direction === 'up' ? '↑' : item.direction === 'down' ? '↓' : '→';
                             return (
                               <div key={idx} className="flex items-baseline justify-between px-2 py-1" style={{ borderBottom: idx < items.length - 1 ? "0.5px solid #1e2d4066" : "none", gap: "6px" }}>
-                                <span className="text-[9px] shrink-0" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace", minWidth: 0 }}>{assetName || ""}</span>
-                                <span className="text-[9px] text-right" style={{ color: outcomeColor, fontFamily: "'JetBrains Mono', monospace", minWidth: 0, flexShrink: 1 }}>{outcome}</span>
+                                <span className="text-[9px] shrink-0" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>{item.asset}</span>
+                                <span className="text-[9px] text-right" style={{ color: outcomeColor, fontFamily: "'JetBrains Mono', monospace", flexShrink: 1 }}>{arrow} {item.target}</span>
                               </div>
                             );
                           })}

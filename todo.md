@@ -510,3 +510,11 @@
 - [x] Probability 28px: pure inline style with display:block, flexShrink:0, minHeight:32px on parent flex row
 - [x] Close button: confirmed admin-only (user?.role === 'admin'); both DB accounts are admin so it shows for owner
 - [x] Status bar: global refetch button already present; per-instrument retry not applicable (all-or-nothing API)
+
+## Analytics Tab Round 5 Fixes (Apr 2026)
+
+- [x] Convert market_implication from string to structured array [{asset, direction, target}] in DB for all 3 analyses (9 scenarios total)
+- [x] Update component renderer to handle array format: one row per object, no splitting/parsing
+- [x] Force 28px probability: class + inline style both applied (dual override)
+- [x] Hide Close button entirely (removed from situation bar, comment left for future admin panel)
+- [x] Fix scenario name truncation: allow 2-line wrap (wordBreak: break-word, whiteSpace: normal)
