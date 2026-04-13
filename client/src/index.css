@@ -382,6 +382,13 @@ span.banner-dot,
   height: 100%;
   overflow: hidden;
 }
+.feed-column {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
 .feed-column + .feed-column {
   border-left: 1px solid #1e2d40;
 }

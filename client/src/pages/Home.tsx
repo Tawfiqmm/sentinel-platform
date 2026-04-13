@@ -1426,7 +1426,7 @@ function SocialSignalsPanel({
           )}
         </button>
       </div>
-      <div className="flex-1 overflow-y-auto p-2">
+      <div className="flex-1 overflow-hidden" style={{ minHeight: 0 }}>
         {xLoading ? (
           <div className="flex items-center justify-center h-32 gap-2 text-muted-foreground">
             <Loader2 className="w-4 h-4 animate-spin" />
@@ -1438,14 +1438,12 @@ function SocialSignalsPanel({
           <div className="feed-container">
             {activeXAccounts.map((account) => (
               <div key={account.id} className="feed-column">
-                <CardShell style={{ height: "280px", borderRadius: 0, border: "none" }}>
-                  <XTimelineCard
-                    account={account}
-                    tweets={filteredTweets}
-                    isLoading={tweetsLoading}
-                    stancePill={<StancePill stance={account.stance ?? "unknown"} />}
-                  />
-                </CardShell>
+                <XTimelineCard
+                  account={account}
+                  tweets={filteredTweets}
+                  isLoading={tweetsLoading}
+                  stancePill={<StancePill stance={account.stance ?? "unknown"} />}
+                />
               </div>
             ))}
           </div>

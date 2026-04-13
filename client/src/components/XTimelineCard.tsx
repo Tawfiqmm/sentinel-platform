@@ -61,8 +61,8 @@ export default function XTimelineCard({ account, tweets, isLoading, stancePill }
 
   return (
     <div
-      className={cn("relative flex flex-col overflow-hidden transition-all duration-300 h-full")}
-      style={{ background: "#0d1219" }}
+      className={cn("relative flex flex-col transition-all duration-300")}
+      style={{ background: "#0d1219", minHeight: "100%" }}
     >
       {/* Header */}
       <div
@@ -144,7 +144,7 @@ export default function XTimelineCard({ account, tweets, isLoading, stancePill }
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto" style={{ minHeight: 0, opacity: isOff ? 0.4 : 1 }}>
+      <div className="flex-1" style={{ opacity: isOff ? 0.4 : 1 }}>
         {isOff ? (
           <div className="flex flex-col items-center justify-center h-full gap-2 p-4">
             <Power style={{ width: "16px", height: "16px", color: "#3d5269" }} />

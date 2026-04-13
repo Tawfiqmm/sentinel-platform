@@ -475,3 +475,9 @@
 - [x] Replace flex/grid on social feed container with `display:grid; grid-template-columns: repeat(3, minmax(0, 1fr))`
 - [x] Add `overflow:hidden; white-space:nowrap; text-overflow:ellipsis; min-width:0` to feed column headers
 - [x] Add `flex-shrink:0; font-size:8px; max-width:70px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap` to stance badges
+
+## Social Feed Scroll Fix (Apr 2026)
+
+- [x] Remove height:100% from .feed-container (was locking it to parent, preventing scroll)
+- [x] Make .feed-column use flex-col + overflow-y-auto so each column scrolls independently
+- [x] Ensure the outer scroll wrapper in SocialSignalsPanel allows the feed to grow
