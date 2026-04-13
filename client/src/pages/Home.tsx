@@ -552,10 +552,19 @@ function scenarioColor(id: string) {
 }
 
 // ─── Severity colours for trip-wires ─────────────────────────────────────────
+function normaliseSeverity(raw: string): string {
+  const s = (raw ?? "").toUpperCase();
+  if (s === "ACTIVE" || s === "HIGH" || s === "URGENT") return "CRITICAL";
+  if (s === "MEDIUM" || s === "MODERATE") return "WATCH";
+  if (s === "LOW" || s === "GREEN" || s === "CLEAR") return "POSITIVE";
+  if (["CRITICAL", "WATCH", "POSITIVE"].includes(s)) return s;
+  return "CRITICAL"; // safe fallback
+}
 function tripwireStyle(severity: string) {
-  if (severity === "CRITICAL") return { border: "#f87171", bg: "rgba(248,113,113,0.07)", text: "#f87171" };
-  if (severity === "WATCH")    return { border: "#f59e0b", bg: "rgba(245,158,11,0.07)",  text: "#f59e0b" };
-  if (severity === "POSITIVE") return { border: "#34d399", bg: "rgba(52,211,153,0.07)",  text: "#34d399" };
+  const s = normaliseSeverity(severity);
+  if (s === "CRITICAL") return { border: "#f87171", bg: "rgba(248,113,113,0.07)", text: "#f87171" };
+  if (s === "WATCH")    return { border: "#f59e0b", bg: "rgba(245,158,11,0.07)",  text: "#f59e0b" };
+  if (s === "POSITIVE") return { border: "#34d399", bg: "rgba(52,211,153,0.07)",  text: "#34d399" };
   return { border: "#7a95b0", bg: "rgba(122,149,176,0.07)", text: "#7a95b0" };
 }
 
@@ -976,12 +985,16 @@ function IntelligencePanel() {
                 const col = scenarioColor(s.id);
                 return (
                   <div key={s.id} className="rounded" style={{ border: `1px solid ${col}33`, background: `${col}08`, marginBottom: "16px", paddingBottom: "0", borderBottom: `0.5px solid #1e2d40` }}>
-                    {/* Header row: letter + name left, 28px probability right */}
-                    <div className="flex items-center gap-1 px-2 pt-2 pb-1">
-                      <span className="text-[10px] font-bold shrink-0" style={{ color: col }}>{s.id}</span>
-                      <span className="text-[10px] font-semibold flex-1 leading-tight" style={{ color: col }}>{s.name}</span>
-                      {/* 28px JetBrains Mono probability number per spec */}
-                      <span style={{ fontSize: "28px", fontFamily: "'JetBrains Mono', monospace", fontWeight: 500, color: col, lineHeight: 1 }}>{s.probability}%</span>
+                    {/* Header: probability dominant top-right, letter+name below */}
+                    <div className="px-2 pt-2 pb-0">
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-center gap-1">
+                          <span className="text-[10px] font-bold shrink-0" style={{ color: col }}>{s.id}</span>
+                          <span className="text-[10px] font-semibold leading-tight" style={{ color: col }}>{s.name}</span>
+                        </div>
+                        {/* 28px JetBrains Mono probability — dominant per spec */}
+                        <span style={{ fontSize: "28px", fontFamily: "'JetBrains Mono', monospace", fontWeight: 500, color: col, lineHeight: 1, letterSpacing: "-0.5px" }}>{s.probability}%</span>
+                      </div>
                     </div>
                     {/* Probability range + bar */}
                     <div className="px-2 pb-1">
@@ -998,24 +1011,31 @@ function IntelligencePanel() {
                     <div className="px-2 pb-1.5">
                       <p className="text-[9px] leading-snug" style={{ color: "#c8d6e5" }}>{s.driver}</p>
                     </div>
-                    {/* Market implication — 3-row structured table per spec */}
-                    <div className="mx-2 mb-2 rounded" style={{ borderLeft: `2px solid ${col}`, background: "#07090d" }}>
-                      {s.market_implication.split(" · ").map((item, idx) => {
-                        const parts = item.split(" ");
-                        const arrow = parts.find(p => ["↑","↓","↔","→","←","↗","↘"].includes(p)) ?? "";
-                        const arrowIdx = parts.indexOf(arrow);
-                        const asset = arrowIdx > 0 ? parts.slice(0, arrowIdx).join(" ") : parts[0];
-                        const target = arrowIdx >= 0 ? parts.slice(arrowIdx + 1).join(" ") : parts.slice(1).join(" ");
-                        const arrowColor = arrow === "↑" || arrow === "↗" ? "#34d399" : arrow === "↓" || arrow === "↘" ? "#f87171" : "#f59e0b";
-                        return (
-                          <div key={idx} className="flex items-center justify-between px-2 py-1" style={{ borderBottom: idx < s.market_implication.split(" · ").length - 1 ? "0.5px solid #1e2d4066" : "none" }}>
-                            <span className="text-[9px]" style={{ color: "#c8d6e5", fontFamily: "'JetBrains Mono', monospace" }}>{asset}</span>
-                            <span className="text-[11px] font-bold" style={{ color: arrowColor }}>{arrow || "→"}</span>
-                            <span className="text-[9px]" style={{ color: "#c8d6e5", fontFamily: "'JetBrains Mono', monospace" }}>{target}</span>
-                          </div>
-                        );
-                      })}
-                    </div>
+                    {/* Market implication — asset rows per spec */}
+                    {(() => {
+                      // Parse: split on " · ", "; ", or ", " — whichever is present
+                      const raw = s.market_implication ?? "";
+                      const sep = raw.includes(" · ") ? " · " : raw.includes("; ") ? "; " : ", ";
+                      const items = raw.split(sep).map(x => x.trim()).filter(Boolean);
+                      return (
+                        <div className="mx-2 mb-2 rounded" style={{ borderLeft: `2px solid ${col}`, background: "#07090d" }}>
+                          {items.map((item, idx) => {
+                            // Direction keywords → arrow
+                            const lc = item.toLowerCase();
+                            const isUp = /\bup\b|\brises?\b|\bstrengthen|\bappreciat|\bstabilis|\breopens|\boutperform|\bgain/.test(lc);
+                            const isDown = /\bdown\b|\bfalls?\b|\bweaken|\bdeclin|\brisk.?off|\bsell.?off|\bflight/.test(lc);
+                            const arrow = isUp ? "↑" : isDown ? "↓" : "→";
+                            const arrowColor = isUp ? "#34d399" : isDown ? "#f87171" : "#f59e0b";
+                            return (
+                              <div key={idx} className="flex items-start gap-2 px-2 py-1.5" style={{ borderBottom: idx < items.length - 1 ? "0.5px solid #1e2d4066" : "none" }}>
+                                <span className="text-[11px] font-bold shrink-0 mt-px" style={{ color: arrowColor, fontFamily: "'JetBrains Mono', monospace", lineHeight: 1 }}>{arrow}</span>
+                                <span className="text-[9px] leading-snug" style={{ color: "#c8d6e5", fontFamily: "'JetBrains Mono', monospace" }}>{item}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })()}
                   </div>
                 );
               })}
@@ -1186,7 +1206,7 @@ function IntelligencePanel() {
                     <div key={i} className="rounded" style={{ borderLeft: `3px solid ${style.border}`, background: style.bg, border: `1px solid ${style.border}44`, overflow: "hidden" }}>
                       {/* Severity + title */}
                       <div className="px-2 pt-2 pb-1.5">
-                        <span className="text-[8px] font-bold uppercase tracking-widest" style={{ color: style.text, fontFamily: "'JetBrains Mono', monospace" }}>{tw.severity}</span>
+                        <span className="text-[8px] font-bold uppercase tracking-widest" style={{ color: style.text, fontFamily: "'JetBrains Mono', monospace" }}>{normaliseSeverity(tw.severity)}</span>
                         <p className="text-[10px] font-semibold mt-0.5" style={{ color: style.text }}>{tw.title}</p>
                       </div>
                       {/* Condition zone — 0.5px top divider */}
@@ -1453,8 +1473,82 @@ function SocialSignalsPanel({
   );
 }
 
-// ─── Main Home component ───────────────────────────────────────────────────────
-export default function Home() {  const { data: channels, isLoading: channelsLoading } = trpc.channels.list.useQuery();
+// ─── Analytics Bottom-Right Panel ───────────────────────────────────────
+// Renders market_movements (B/C scenarios) + analyst_actions from the first active analysis.
+// Fills the empty space below the Conflict Map on the Analytics tab.
+function AnalyticsBottomRight() {
+  const { data: allAnalyses } = trpc.intelligence.listActive.useQuery();
+  const analysisId = allAnalyses?.[0]?.id ?? null;
+  const { data: analysis } = trpc.intelligence.getById.useQuery(
+    { id: analysisId! },
+    { enabled: analysisId !== null }
+  );
+  type Payload = {
+    market_movements?: Record<string, Array<{ asset: string; direction: string; target: string; note: string }>>;
+    analyst_actions?: string[];
+  };
+  const p: Payload = (analysis?.payload as Payload) ?? {};
+  const marketMovements = p.market_movements ?? {};
+  const analystActions = (p.analyst_actions ?? []).slice(0, 6);
+  const hasContent = Object.keys(marketMovements).length > 0 || analystActions.length > 0;
+
+  if (!hasContent) return null;
+
+  return (
+    <div className="flex-1 overflow-y-auto flex flex-col" style={{ minHeight: 0, borderTop: "1px solid #1e2d40" }}>
+      <PanelHeader
+        icon={<TrendingUp className="w-3.5 h-3.5" />}
+        label="Scenario Playbook"
+        badge={
+          <span className="text-[9px] font-mono uppercase tracking-widest" style={{ color: "oklch(0.40 0.02 260)" }}>STRATEGOS</span>
+        }
+      />
+      <div className="flex-1 overflow-y-auto p-3 space-y-3" style={{ minHeight: 0 }}>
+        {/* Market movements per scenario */}
+        {["B", "C"].map(letter => {
+          const moves = marketMovements[letter];
+          if (!moves || moves.length === 0) return null;
+          const scenario = (analysis?.payload as { scenarios?: Array<{ id: string; name: string; probability: number }> })?.scenarios?.find(s => s.id === letter);
+          return (
+            <div key={letter}>
+              <p className="text-[9px] font-bold uppercase tracking-widest mb-1.5" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>
+                If Scenario {letter}{scenario ? ` — ${scenario.name} (${scenario.probability}%)` : ""}
+              </p>
+              <div className="rounded overflow-hidden" style={{ border: "1px solid #1e2d40" }}>
+                {moves.map((mv, i) => (
+                  <div key={i} className="flex items-center gap-1.5 px-2 py-1.5" style={{ background: i % 2 === 0 ? "#0c1117" : "#0a0e14", borderBottom: i < moves.length - 1 ? "1px solid #1e2d40" : "none" }}>
+                    <span className="text-[9px] flex-1" style={{ color: "#c8d6e5", fontFamily: "'JetBrains Mono', monospace" }}>{mv.asset}</span>
+                    <span className="text-[10px] font-bold shrink-0" style={{ color: mv.direction === "up" ? "#34d399" : mv.direction === "down" ? "#f87171" : "#f59e0b", fontFamily: "'JetBrains Mono', monospace" }}>
+                      {mv.direction === "up" ? "↑" : mv.direction === "down" ? "↓" : "→"} {mv.target}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+        {/* Analyst actions */}
+        {analystActions.length > 0 && (
+          <div>
+            <p className="text-[9px] font-bold uppercase tracking-widest mb-1.5" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>Analyst actions</p>
+            <div className="space-y-1.5">
+              {analystActions.map((action, i) => (
+                <div key={i} className="flex items-start gap-1.5">
+                  <span className="text-[9px] font-bold shrink-0 mt-0.5" style={{ color: "#4a9eff", fontFamily: "'JetBrains Mono', monospace", width: "12px" }}>{i + 1}.</span>
+                  <p className="text-[9px] leading-snug" style={{ color: "#c8d6e5" }}>{action}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Main Home component ───────────────────────────────────────────────
+export default function Home() {
+  const { data: channels, isLoading: channelsLoading } = trpc.channels.list.useQuery();
   const { data: marketStreams, isLoading: marketsLoading } = trpc.marketStreams.list.useQuery();
   // Live prices and sparklines for the instrument selector strip
   const { data: livePrices } = trpc.marketPrices.live.useQuery(undefined, { refetchInterval: 60 * 1000, staleTime: 30 * 1000 });
@@ -1881,6 +1975,10 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
             />
           </div>
 
+          {/* Analytics bottom-right: market movements + analyst actions (replaces Markets on Analytics tab) */}
+          {!mapExpanded && leftPanel === "analytics" && (
+            <AnalyticsBottomRight />
+          )}
           {/* Markets — hidden on Analytics tab; shown on all other tabs */}
           {!mapExpanded && leftPanel !== "analytics" && (
             <div className="flex-1 overflow-hidden flex flex-col" style={{ minHeight: 0 }}>

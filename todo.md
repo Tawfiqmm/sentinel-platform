@@ -481,3 +481,10 @@
 - [x] Remove height:100% from .feed-container (was locking it to parent, preventing scroll)
 - [x] Make .feed-column use flex-col + overflow-y-auto so each column scrolls independently
 - [x] Ensure the outer scroll wrapper in SocialSignalsPanel allows the feed to grow
+
+## Analytics Tab Fixes (Apr 2026)
+
+- [x] Probability number: set to 28px JetBrains Mono, dominant weight over scenario name
+- [x] Market implication: restructure as asset rows (ticker | direction | note) not a sentence
+- [x] Tripwire severity: fix "ACTIVE" label to use CRITICAL/WATCH/POSITIVE from data, never "ACTIVE"
+- [x] Fill bottom-right empty space on Analytics tab with market_movements and analyst_actions from active analysis payload
