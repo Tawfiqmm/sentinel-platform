@@ -199,7 +199,7 @@ export default function ChannelCard({ channel, isSoloed, soloChannelId, onSolo, 
             {/* Transparent overlay blocks YouTube pause screen / logo overlay */}
             <div
               className="absolute inset-0 w-full h-full"
-              style={{ pointerEvents: "none", zIndex: 1, background: "transparent" }}
+              style={{ pointerEvents: "all", zIndex: 1, background: "transparent", cursor: "default" }}
             />
           </>
         )}
