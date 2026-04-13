@@ -986,14 +986,14 @@ function IntelligencePanel() {
                 return (
                   <div key={s.id} className="rounded" style={{ border: `1px solid ${col}33`, background: `${col}08`, marginBottom: "16px", paddingBottom: "0", borderBottom: `0.5px solid #1e2d40` }}>
                     {/* Header: probability dominant top-right, letter+name below */}
-                    <div className="px-2 pt-2 pb-0">
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-1">
-                          <span className="text-[10px] font-bold shrink-0" style={{ color: col }}>{s.id}</span>
-                          <span className="text-[10px] font-semibold leading-tight" style={{ color: col }}>{s.name}</span>
+                    <div className="px-2 pt-2 pb-2">
+                      <div className="flex items-center justify-between" style={{ minHeight: "32px" }}>
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-[10px] font-bold" style={{ color: col }}>{s.id}</span>
+                          <span className="text-[9px] font-semibold leading-tight" style={{ color: col, maxWidth: "90px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.name}</span>
                         </div>
                         {/* 28px JetBrains Mono probability — dominant per spec */}
-                        <span className="scenario-probability" style={{ color: col, fontSize: "28px", fontFamily: "'JetBrains Mono', monospace", fontWeight: 500, lineHeight: 1, letterSpacing: "-0.5px" }}>{s.probability}%</span>
+                        <span style={{ color: col, fontSize: "28px", fontFamily: "'JetBrains Mono', monospace", fontWeight: 500, lineHeight: "1", letterSpacing: "-0.5px", display: "block", flexShrink: 0 }}>{s.probability}%</span>
                       </div>
                     </div>
                     {/* Probability range + bar */}
@@ -1011,33 +1011,28 @@ function IntelligencePanel() {
                     <div className="px-2 pb-1.5">
                       <p className="text-[9px] leading-snug" style={{ color: "#c8d6e5" }}>{s.driver}</p>
                     </div>
-                    {/* Market implication — 3-column rows: asset | arrow | outcome */}
+                    {/* Market implication — Option A: 2-column (asset left, outcome right, colour-coded) */}
                     {(() => {
-                      // Parse: split on " · ", "; ", or ", " — whichever is present
                       const raw = s.market_implication ?? "";
-                      const sep = raw.includes(" · ") ? " · " : raw.includes("; ") ? "; " : ", ";
+                      // Split on " · " first (our canonical separator), then "; "
+                      const sep = raw.includes(" · ") ? " · " : "; ";
                       const items = raw.split(sep).map(x => x.trim()).filter(Boolean);
                       return (
                         <div className="mx-2 mb-2 rounded" style={{ borderLeft: `2px solid ${col}`, background: "#07090d" }}>
                           {items.map((item, idx) => {
-                            // Split item into asset name + outcome at first verb/keyword boundary
-                            // Pattern: "European energy prices stabilise" → asset="European energy prices" outcome="stabilise"
-                            // Pattern: "Russian rouble weakens" → asset="Russian rouble" outcome="weakens"
-                            // Pattern: "Risk-off across all asset classes; gold +8-12%" → treat as single outcome
+                            // Detect direction from keywords for colour coding
                             const lc = item.toLowerCase();
-                            const isUp = /\bstabilis|\breopens|\boutperform|\bgain|\bstrengthen|\bappreciat|\brises?|\bup\b/.test(lc);
-                            const isDown = /\bweaken|\bdeclin|\brisk.?off|\bsell.?off|\bflight|\bfalls?|\bdown\b/.test(lc);
-                            const arrow = isUp ? "↑" : isDown ? "↓" : "→";
-                            const arrowColor = isUp ? "#34d399" : isDown ? "#f87171" : "#f59e0b";
-                            // Split at first verb boundary to get asset vs outcome
-                            const verbMatch = item.match(/^(.*?)\s+(stabilise|reopen|weakens?|outperforms?|gains?|strengthens?|appreciat\w*|declin\w*|risk.?off|sell.?off|falls?|rises?|\+\d|\-\d)(.*)$/i);
-                            const assetName = verbMatch ? verbMatch[1].trim() : item;
-                            const outcome = verbMatch ? (verbMatch[2] + verbMatch[3]).trim() : "";
+                            const isUp = /\bstabilis|\breopens|\boutperform|\bgain|\bstrengthen|\bappreciat|\brises?|\bup\b|\+/.test(lc);
+                            const isDown = /\bweaken|\bdeclin|\brisk.?off|\bsell.?off|\bflight|\bfalls?|\bdown\b|\bfreeze|\bsanction/.test(lc);
+                            const outcomeColor = isUp ? "#34d399" : isDown ? "#f87171" : "#f59e0b";
+                            // Split at " · " within the item (asset · outcome) or use the whole item as outcome
+                            const parts = item.split(" · ");
+                            const assetName = parts.length >= 2 ? parts[0].trim() : "";
+                            const outcome = parts.length >= 2 ? parts.slice(1).join(" · ").trim() : item;
                             return (
-                              <div key={idx} className="grid px-2 py-1.5" style={{ gridTemplateColumns: "1fr 14px 1fr", borderBottom: idx < items.length - 1 ? "0.5px solid #1e2d4066" : "none", gap: "4px", alignItems: "center" }}>
-                                <span className="text-[9px] leading-snug" style={{ color: "#c8d6e5", fontFamily: "'JetBrains Mono', monospace" }}>{assetName || item}</span>
-                                <span className="text-[11px] font-bold text-center" style={{ color: arrowColor, fontFamily: "'JetBrains Mono', monospace", lineHeight: 1 }}>{arrow}</span>
-                                <span className="text-[9px] leading-snug" style={{ color: "#c8d6e5", fontFamily: "'JetBrains Mono', monospace" }}>{outcome}</span>
+                              <div key={idx} className="flex items-baseline justify-between px-2 py-1" style={{ borderBottom: idx < items.length - 1 ? "0.5px solid #1e2d4066" : "none", gap: "6px" }}>
+                                <span className="text-[9px] shrink-0" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace", minWidth: 0 }}>{assetName || ""}</span>
+                                <span className="text-[9px] text-right" style={{ color: outcomeColor, fontFamily: "'JetBrains Mono', monospace", minWidth: 0, flexShrink: 1 }}>{outcome}</span>
                               </div>
                             );
                           })}

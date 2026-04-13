@@ -503,3 +503,10 @@
 - [x] Remove analyst actions from Intelligence Panel right column (keep only in bottom-right panel)
 - [x] Close button confirmed admin-only via user?.role === "admin" guard; visible only to admin users
 - [x] Fix all Scenario A/B/C market_implication in DB: proper asset names with · separator format
+
+## Analytics Tab Round 4 Fixes (Apr 2026)
+
+- [x] Market implication rows: 2-column layout (asset left, outcome right, colour-coded)
+- [x] Probability 28px: pure inline style with display:block, flexShrink:0, minHeight:32px on parent flex row
+- [x] Close button: confirmed admin-only (user?.role === 'admin'); both DB accounts are admin so it shows for owner
+- [x] Status bar: global refetch button already present; per-instrument retry not applicable (all-or-nothing API)
