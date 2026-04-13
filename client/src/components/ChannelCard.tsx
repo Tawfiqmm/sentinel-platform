@@ -117,11 +117,13 @@ export default function ChannelCard({ channel, isSoloed, soloChannelId, onSolo, 
           controls: 0,
           rel: 0,
           modestbranding: 1,
+          showinfo: 0,
           disablekb: 1,
           fs: 0,
           iv_load_policy: 3,
           enablejsapi: 1,
           playsinline: 1,
+          origin: window.location.origin,
         },
         events: {
           onReady: (e: { target: YTPlayer }) => {
