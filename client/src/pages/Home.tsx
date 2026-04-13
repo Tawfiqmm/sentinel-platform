@@ -1614,7 +1614,7 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
                 className="flex items-center gap-2 px-3 shrink-0 overflow-hidden"
                 style={{ height: "28px", background: "oklch(0.065 0.006 260)", borderBottom: "1px solid oklch(0.18 0.012 260)" }}
               >
-                <span className="w-1.5 h-1.5 rounded-full shrink-0 animate-pulse" style={{ backgroundColor: "#4a9eff", background: "#4a9eff" }} />
+                <span style={{ display: "inline-block", width: "6px", height: "6px", minWidth: "6px", minHeight: "6px", borderRadius: "50%", backgroundColor: "#4a9eff", flexShrink: 0 }} />
                 <span className="text-[10px] font-mono text-muted-foreground truncate flex-1">
                   Active analysis: US\u2013Iran Ceasefire &nbsp;&middot;&nbsp; Key channels: Al Arabiya, Iran International
                 </span>
