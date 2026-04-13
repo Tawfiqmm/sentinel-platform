@@ -1441,13 +1441,10 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
             <button
               key={tab.id}
               onClick={() => setLeftPanel(tab.id)}
+              className={leftPanel === tab.id ? "tab-active" : "tab-inactive"}
               style={{
                 background: "transparent",
                 fontFamily: "'Syne', sans-serif",
-                fontWeight: leftPanel === tab.id ? 500 : 400,
-                color: leftPanel === tab.id ? "#4a9eff" : "#7a95b0",
-                border: "none",
-                borderBottom: leftPanel === tab.id ? "2px solid #4a9eff" : "2px solid transparent",
                 outline: "none",
                 padding: "0 12px",
                 fontSize: "12px",
@@ -1503,13 +1500,10 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
             <button
               key={String(tab.id)}
               onClick={() => setMapExpanded(tab.id)}
+              className={mapExpanded === tab.id ? "tab-active" : "tab-inactive"}
               style={{
                 background: "transparent",
                 fontFamily: "'Syne', sans-serif",
-                fontWeight: mapExpanded === tab.id ? 500 : 400,
-                color: mapExpanded === tab.id ? "#4a9eff" : "#7a95b0",
-                border: "none",
-                borderBottom: mapExpanded === tab.id ? "2px solid #4a9eff" : "2px solid transparent",
                 outline: "none",
                 padding: "0 12px",
                 fontSize: "12px",
@@ -1620,7 +1614,7 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
                 className="flex items-center gap-2 px-3 shrink-0 overflow-hidden"
                 style={{ height: "28px", background: "oklch(0.065 0.006 260)", borderBottom: "1px solid oklch(0.18 0.012 260)" }}
               >
-                <span className="w-1.5 h-1.5 rounded-full shrink-0 animate-pulse" style={{ background: "#4a9eff" }} />
+                <span className="w-1.5 h-1.5 rounded-full shrink-0 animate-pulse banner-dot" />
                 <span className="text-[10px] font-mono text-muted-foreground truncate flex-1">
                   Active analysis: US\u2013Iran Ceasefire &nbsp;&middot;&nbsp; Key channels: Al Arabiya, Iran International
                 </span>

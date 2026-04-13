@@ -342,4 +342,27 @@
     color: #3d5269 !important;
     letter-spacing: 0.04em;
   }
+
+  /* ── Navigation Bar: Tab weight differentiation ─────────────────────────── */
+  .tab-active {
+    color: #4a9eff !important;
+    font-weight: 500 !important;
+    border-top: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-bottom: 2px solid #4a9eff !important;
+  }
+  .tab-inactive {
+    color: #7a95b0 !important;
+    font-weight: 400 !important;
+    border-top: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-bottom: 2px solid transparent !important;
+  }
+
+  /* ── Analysis banner dot ────────────────────────────────────────────────── */
+  .banner-dot {
+    background: #4a9eff !important;
+  }
 }
