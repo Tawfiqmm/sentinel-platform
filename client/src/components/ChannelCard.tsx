@@ -1,6 +1,6 @@
 import type { Channel } from "../../../drizzle/schema";
 import { trpc } from "@/lib/trpc";
-import { useRef, useState, useCallback } from "react";
+import { useRef, useState, useCallback, useEffect } from "react";
 import { Volume2, VolumeX, Maximize2, Power, Headphones } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
@@ -17,8 +17,30 @@ interface ChannelCardProps {
 export default function ChannelCard({ channel, isSoloed, soloChannelId, onSolo, onClearSolo }: ChannelCardProps) {
   const [volume, setVolume] = useState(80);
   const [isMuted, setIsMuted] = useState(false);
+  const [embedError, setEmbedError] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const utils = trpc.useUtils();
+
+  // Listen for YouTube IFrame API postMessage events to detect stream errors
+  useEffect(() => {
+    if (!channel.isActive) return;
+    const handler = (event: MessageEvent) => {
+      if (event.origin !== 'https://www.youtube.com') return;
+      try {
+        const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+        // YouTube sends {event: 'onError', info: errorCode} — codes 2,5,100,101,150 = unavailable
+        if (data?.event === 'onError' && [2, 5, 100, 101, 150].includes(data?.info)) {
+          setEmbedError(true);
+        }
+        // Also catch infoDelivery with playerState -1 after long wait (unstarted = no stream)
+        if (data?.event === 'infoDelivery' && data?.info?.playerState === 5) {
+          setEmbedError(true);
+        }
+      } catch {}
+    };
+    window.addEventListener('message', handler);
+    return () => window.removeEventListener('message', handler);
+  }, [channel.isActive, channel.videoId]);
 
   const toggleActive = trpc.channels.toggleActive.useMutation({
     onSuccess: () => utils.channels.list.invalidate(),
@@ -27,7 +49,7 @@ export default function ChannelCard({ channel, isSoloed, soloChannelId, onSolo, 
 
   const isForceMuted = soloChannelId !== null && !isSoloed;
   const effectiveVolume = (isMuted || isForceMuted) ? 0 : volume;
-  const isOff = !channel.isActive;
+  const isOff = !channel.isActive || embedError;
 
   const handleToggle = () => toggleActive.mutate({ id: channel.id, isActive: !channel.isActive });
 
@@ -71,6 +93,14 @@ export default function ChannelCard({ channel, isSoloed, soloChannelId, onSolo, 
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
             allowFullScreen
             frameBorder="0"
+            onError={() => setEmbedError(true)}
+            onLoad={(e) => {
+              // Detect YouTube error pages: if the iframe navigates to an error URL, show offline card
+              try {
+                const src = (e.currentTarget as HTMLIFrameElement).src;
+                if (src.includes('error') || src.includes('unavailable')) setEmbedError(true);
+              } catch {}
+            }}
           />
         )}
 

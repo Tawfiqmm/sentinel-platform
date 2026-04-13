@@ -1441,16 +1441,24 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
             <button
               key={tab.id}
               onClick={() => setLeftPanel(tab.id)}
-              className={cn(
-                "flex items-center gap-1.5 px-3 text-[12px] uppercase tracking-widest transition-all",
-                leftPanel === tab.id ? "border-b-2" : "border-b-2 border-transparent hover:border-white/10"
-              )}
               style={{
                 background: "transparent",
                 fontFamily: "'Syne', sans-serif",
                 fontWeight: leftPanel === tab.id ? 500 : 400,
                 color: leftPanel === tab.id ? "#4a9eff" : "#7a95b0",
-                borderBottomColor: leftPanel === tab.id ? "#4a9eff" : undefined,
+                border: "none",
+                borderBottom: leftPanel === tab.id ? "2px solid #4a9eff" : "2px solid transparent",
+                outline: "none",
+                padding: "0 12px",
+                fontSize: "12px",
+                textTransform: "uppercase" as const,
+                letterSpacing: "0.1em",
+                transition: "all 0.15s",
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+                height: "100%",
+                cursor: "pointer",
               }}
             >
               <span style={{ color: leftPanel === tab.id ? "#4a9eff" : "#7a95b0" }}>{tab.icon}</span>
@@ -1495,18 +1503,24 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
             <button
               key={String(tab.id)}
               onClick={() => setMapExpanded(tab.id)}
-              className={cn(
-                "flex items-center gap-1.5 px-3 text-[12px] uppercase tracking-widest transition-all",
-                mapExpanded === tab.id
-                  ? "border-b-2"
-                  : "border-b-2 border-transparent hover:border-white/10"
-              )}
               style={{
                 background: "transparent",
                 fontFamily: "'Syne', sans-serif",
                 fontWeight: mapExpanded === tab.id ? 500 : 400,
                 color: mapExpanded === tab.id ? "#4a9eff" : "#7a95b0",
-                borderBottomColor: mapExpanded === tab.id ? "#4a9eff" : undefined,
+                border: "none",
+                borderBottom: mapExpanded === tab.id ? "2px solid #4a9eff" : "2px solid transparent",
+                outline: "none",
+                padding: "0 12px",
+                fontSize: "12px",
+                textTransform: "uppercase" as const,
+                letterSpacing: "0.1em",
+                transition: "all 0.15s",
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+                height: "100%",
+                cursor: "pointer",
               }}
             >
               <span style={{ color: mapExpanded === tab.id ? "#4a9eff" : "#7a95b0" }}>{tab.icon}</span>
