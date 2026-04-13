@@ -518,3 +518,8 @@
 - [x] Force 28px probability: class + inline style both applied (dual override)
 - [x] Hide Close button entirely (removed from situation bar, comment left for future admin panel)
 - [x] Fix scenario name truncation: allow 2-line wrap (wordBreak: break-word, whiteSpace: normal)
+
+## Analytics Tab Round 6 Fixes (Apr 2026)
+- [x] Probability 28px: changed from span to div with pure inline style (no class), minWidth:52px, textAlign:right
+- [x] Close button: removed from code at line 870 (comment only); user seeing stale cache — hard reload required
+- [x] Status bar: per-instrument retry button (RefreshCw 9px) appears next to each null price, triggers full refetch

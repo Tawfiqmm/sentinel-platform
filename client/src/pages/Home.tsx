@@ -159,6 +159,15 @@ function MarketPriceTicker() {
                 {pct && (
                   <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: "10px", color: dirColor, lineHeight: 1 }}>{pct}</span>
                 )}
+                {item.price == null && (
+                  <button
+                    onClick={() => refetch()}
+                    title={`Retry ${item.label}`}
+                    style={{ color: "#4a9eff", background: "none", border: "none", padding: 0, cursor: "pointer", display: "flex", alignItems: "center" }}
+                  >
+                    <RefreshCw style={{ width: "9px", height: "9px" }} />
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -983,7 +992,7 @@ function IntelligencePanel() {
                           <span className="text-[9px] font-semibold leading-snug" style={{ color: col, maxWidth: "90px", wordBreak: "break-word", whiteSpace: "normal", lineHeight: "1.2" }}>{s.name}</span>
                         </div>
                         {/* 28px JetBrains Mono probability — dominant per spec */}
-                        <span className="scenario-probability" style={{ color: col, fontSize: "28px", fontFamily: "'JetBrains Mono', monospace", fontWeight: 500, lineHeight: "1", letterSpacing: "-0.5px", display: "block", flexShrink: 0 }}>{s.probability}%</span>
+                        <div data-prob="true" style={{ color: col, fontSize: "28px", fontFamily: "'JetBrains Mono', monospace", fontWeight: 500, lineHeight: 1, letterSpacing: "-0.5px", flexShrink: 0, minWidth: "52px", textAlign: "right" }}>{s.probability}%</div>
                       </div>
                     </div>
                     {/* Probability range + bar */}
