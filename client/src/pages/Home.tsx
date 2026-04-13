@@ -14,7 +14,12 @@ import {
   Newspaper, ChevronDown, ChevronUp, ArrowUpRight,
   Flag, User, ChevronRight, MessageSquare, Send,
   Zap, BarChart2, Target, ShieldAlert, Eye,
+  CheckCircle2, Lock, X as XIcon,
 } from "lucide-react";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import XLogo from "@/components/XLogo";
 import { cn } from "@/lib/utils";
 import {
@@ -636,34 +641,99 @@ function SourceBiasBar({ pro, neutral, anti }: { pro: number; neutral: number; a
   );
 }
 
+// ─── STRATEGOS Active Badge (header) ───────────────────────────────────────────────────────────────────────
+function StrategosActiveBadge() {
+  const { data: allAnalyses } = trpc.intelligence.listActive.useQuery();
+  const count = allAnalyses?.length ?? 0;
+  return (
+    <div className="flex items-center gap-1.5 px-3 border-r shrink-0" style={{ borderColor: "oklch(0.20 0.015 260)" }}>
+      <span className="strategos-dot shrink-0" style={{ width: "5px", height: "5px", borderRadius: "50%", background: "#34d399", display: "inline-block", boxShadow: "0 0 4px #34d39980" }} />
+      <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#34d399", fontFamily: "'Syne', sans-serif" }}>STRATEGOS</span>
+      <span className="text-[9px]" style={{ color: "oklch(0.40 0.02 260)" }}>
+        {count > 0 ? `${count} corridor${count !== 1 ? "s" : ""} active` : "Active"}
+      </span>
+    </div>
+  );
+}
+
 function IntelligencePanel() {
   const [view, setView] = useState<"panel" | "chat">("panel");
-  const [chatMessages, setChatMessages] = useState<Array<{ role: "user" | "assistant"; text: string }>>([]);
+  const [chatMessages, setChatMessages] = useState<Array<{ role: "user" | "assistant"; text: string }>>([])
   const [chatInput, setChatInput] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
+  // Multi-corridor: track selected analysis ID
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  // Calibration close dialog
+  const [closeDialogOpen, setCloseDialogOpen] = useState(false);
+  const [calibPredicted, setCalibPredicted] = useState("");
+  const [calibOutcome, setCalibOutcome] = useState("");
+  const [calibScore, setCalibScore] = useState("");
+  const { user } = useAuth();
 
-  const { data: analysis, isLoading: analysisLoading } = trpc.intelligence.getAnalysis.useQuery();
+  // Load all active analyses for corridor selector
+  const { data: allAnalyses, isLoading: allLoading } = trpc.intelligence.listActive.useQuery();
+
+  // Determine which analysis to show: selected or first
+  const analysisId = selectedId ?? allAnalyses?.[0]?.id ?? null;
+  const { data: analysis, isLoading: analysisLoading } = trpc.intelligence.getById.useQuery(
+    { id: analysisId! },
+    { enabled: analysisId !== null }
+  );
+
+  // Auto-select first analysis when list loads
+  useEffect(() => {
+    if (selectedId === null && allAnalyses && allAnalyses.length > 0) {
+      setSelectedId(allAnalyses[0].id);
+    }
+  }, [allAnalyses, selectedId]);
+
+  // Reset chat when switching corridors
+  useEffect(() => {
+    setChatMessages([]);
+  }, [selectedId]);
+
+  const chatMutation = trpc.intelligence.chat.useMutation();
+  const closeMutation = trpc.intelligence.close.useMutation();
+  const utils = trpc.useUtils();
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [chatMessages]);
 
-  // Static placeholder send — per spec §7.4: "STATIC BUILD ONLY"
-  const sendChat = () => {
+  // Live STRATEGOS chat wired to AI pipeline
+  const sendChat = async () => {
     const text = chatInput.trim();
     if (!text || chatLoading) return;
     setChatInput("");
     const newMessages = [...chatMessages, { role: "user" as const, text }];
     setChatMessages(newMessages);
     setChatLoading(true);
-    setTimeout(() => {
-      setChatMessages([...newMessages, {
-        role: "assistant" as const,
-        text: "__PLACEHOLDER__",
-      }]);
+    try {
+      const history = newMessages.slice(0, -1).map(m => ({ role: m.role, content: m.text }));
+      const result = await chatMutation.mutateAsync({
+        message: text,
+        analysisId: analysisId ?? undefined,
+        history,
+      });
+      setChatMessages([...newMessages, { role: "assistant" as const, text: result.reply }]);
+    } catch {
+      setChatMessages([...newMessages, { role: "assistant" as const, text: "STRATEGOS engine unavailable. Please retry." }]);
+    } finally {
       setChatLoading(false);
-    }, 800);
+    }
+  };
+
+  const handleClose = async () => {
+    if (!analysisId) return;
+    const predicted = parseInt(calibPredicted, 10);
+    const score = parseInt(calibScore, 10);
+    if (isNaN(predicted) || isNaN(score) || !calibOutcome.trim()) return;
+    await closeMutation.mutateAsync({ id: analysisId, predictedProbability: predicted, actualOutcome: calibOutcome.trim(), calibrationScore: score });
+    setCloseDialogOpen(false);
+    setCalibPredicted(""); setCalibOutcome(""); setCalibScore("");
+    utils.intelligence.listActive.invalidate();
+    utils.intelligence.getById.invalidate({ id: analysisId });
   };
 
   // Extract payload from DB response
@@ -708,7 +778,7 @@ function IntelligencePanel() {
   const QUICK_CHIPS = tripwires.slice(0, 3).map(tw => `What if ${tw.title.toLowerCase()}?`);
   if (QUICK_CHIPS.length < 3) QUICK_CHIPS.push("What are the key signals to watch?");
 
-  if (analysisLoading) {
+  if (allLoading || analysisLoading) {
     return (
       <div className="flex flex-col h-full">
         <PanelHeader icon={<TrendingUp className="w-3.5 h-3.5" />} label="Intelligence" />
@@ -721,6 +791,42 @@ function IntelligencePanel() {
 
   return (
     <div className="flex flex-col h-full">
+
+      {/* ─── Corridor Selector — all active analyses ─────────────────────── */}
+      {allAnalyses && allAnalyses.length > 1 && (
+        <div
+          className="flex items-center gap-0 shrink-0 overflow-x-auto"
+          style={{ background: "#060a0f", borderBottom: "1px solid #1e2d40", minHeight: "30px" }}
+        >
+          {allAnalyses.map(a => {
+            const isSelected = a.id === selectedId;
+            const shortLabel = a.topic.split(":")[0].split("—")[0].trim();
+            return (
+              <button
+                key={a.id}
+                onClick={() => setSelectedId(a.id)}
+                className="text-[9px] px-3 h-full relative shrink-0 transition-colors"
+                style={{
+                  height: "30px",
+                  color: isSelected ? "#f0f4f8" : "#3d5269",
+                  fontFamily: "'JetBrains Mono', monospace",
+                  background: isSelected ? "#0c1117" : "transparent",
+                  borderRight: "1px solid #1e2d40",
+                }}
+              >
+                {isSelected && (
+                  <span className="absolute left-0 top-0 bottom-0 w-[2px]" style={{ background: "#4a9eff" }} />
+                )}
+                {shortLabel}
+              </button>
+            );
+          })}
+          <span className="flex-1" />
+          <span className="text-[9px] px-2" style={{ color: "#3d5269", fontFamily: "'JetBrains Mono', monospace" }}>
+            {allAnalyses.length} corridors active
+          </span>
+        </div>
+      )}
 
       {/* ─── Situation Bar ──────────────────────────────────────────────── */}
       <div
@@ -752,11 +858,85 @@ function IntelligencePanel() {
                 Updated: {new Date(p.updated_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
               </span>
             )}
+            {user?.role === "admin" && (
+              <button
+                onClick={() => setCloseDialogOpen(true)}
+                className="flex items-center gap-1 text-[9px] px-2 py-0.5 rounded shrink-0 transition-colors"
+                style={{ background: "#1e2d4044", border: "1px solid #1e2d40", color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}
+                title="Close analysis and record calibration"
+              >
+                <Lock className="w-2.5 h-2.5" />
+                Close
+              </button>
+            )}
           </>
         ) : (
           <span className="text-[10px]" style={{ color: "#7a95b0" }}>No active analysis — contact admin</span>
         )}
       </div>
+
+      {/* ─── Calibration Close Dialog ─────────────────────────────────── */}
+      <Dialog open={closeDialogOpen} onOpenChange={setCloseDialogOpen}>
+        <DialogContent style={{ background: "#0c1117", border: "1px solid #1e2d40", color: "#f0f4f8" }}>
+          <DialogHeader>
+            <DialogTitle style={{ color: "#4a9eff", fontFamily: "'Syne', sans-serif" }}>Close Analysis — Record Calibration</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div>
+              <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>Analysis</label>
+              <p className="text-[11px] mt-1" style={{ color: "#c8d6e5" }}>{analysis?.topic}</p>
+            </div>
+            <div>
+              <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>Predicted Probability at Close (%)</label>
+              <input
+                type="number" min="0" max="100"
+                value={calibPredicted}
+                onChange={e => setCalibPredicted(e.target.value)}
+                placeholder="e.g. 45"
+                className="w-full mt-1 px-2 py-1.5 rounded text-[11px] outline-none"
+                style={{ background: "#0a0e14", border: "1px solid #1e2d40", color: "#f0f4f8", fontFamily: "'JetBrains Mono', monospace" }}
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>Actual Outcome</label>
+              <Textarea
+                value={calibOutcome}
+                onChange={e => setCalibOutcome(e.target.value)}
+                placeholder="Describe what actually happened…"
+                className="mt-1 text-[11px]"
+                style={{ background: "#0a0e14", border: "1px solid #1e2d40", color: "#f0f4f8", fontFamily: "'JetBrains Mono', monospace", minHeight: "80px" }}
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>Calibration Score (0–100)</label>
+              <input
+                type="number" min="0" max="100"
+                value={calibScore}
+                onChange={e => setCalibScore(e.target.value)}
+                placeholder="0 = wrong, 100 = perfect"
+                className="w-full mt-1 px-2 py-1.5 rounded text-[11px] outline-none"
+                style={{ background: "#0a0e14", border: "1px solid #1e2d40", color: "#f0f4f8", fontFamily: "'JetBrains Mono', monospace" }}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <button
+              onClick={() => setCloseDialogOpen(false)}
+              className="px-4 py-2 rounded text-[11px] transition-colors"
+              style={{ background: "transparent", border: "1px solid #1e2d40", color: "#7a95b0" }}
+            >Cancel</button>
+            <button
+              onClick={handleClose}
+              disabled={closeMutation.isPending || !calibPredicted || !calibOutcome || !calibScore}
+              className="flex items-center gap-1.5 px-4 py-2 rounded text-[11px] font-bold transition-colors disabled:opacity-40"
+              style={{ background: "#4a9eff22", border: "1px solid #4a9eff55", color: "#4a9eff" }}
+            >
+              {closeMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle2 className="w-3 h-3" />}
+              Record & Close
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* ─── Sub-view toggle ────────────────────────────────────────────────── */}
       <div
@@ -1075,7 +1255,7 @@ function IntelligencePanel() {
         </div>
       ) : (
         /* ───────────────────────────────────────────────────────────────────────
-             INTEL CHAT sub-view — static build per spec §7.4
+             INTEL CHAT sub-view — live STRATEGOS AI pipeline
         ─────────────────────────────────────────────────────────────────────── */
         <div className="flex flex-col flex-1 overflow-hidden">
 
@@ -1086,7 +1266,7 @@ function IntelligencePanel() {
           >
             <Target className="w-2.5 h-2.5 shrink-0" style={{ color: "#4a9eff" }} />
             <span className="text-[9px] truncate" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>
-              Context: {p.topic ?? analysis?.topic ?? "No active analysis"} · Latest signals loaded
+              Context: {p.topic ?? analysis?.topic ?? "No active analysis"} · STRATEGOS AI active
             </span>
           </div>
 
@@ -1095,7 +1275,6 @@ function IntelligencePanel() {
 
             {chatMessages.length === 0 && (
               <div className="flex flex-col items-start gap-2 pt-2">
-                {/* Static welcome card */}
                 <div className="rounded-lg px-3 py-2.5 max-w-[90%]" style={{ background: "#0c1117", border: "1px solid #1e2d40" }}>
                   <p className="text-[9px] font-bold mb-1" style={{ color: "#4a9eff", fontFamily: "'JetBrains Mono', monospace" }}>STRATEGOS</p>
                   <p className="text-[10px] leading-snug" style={{ color: "#c8d6e5" }}>
@@ -1109,40 +1288,15 @@ function IntelligencePanel() {
 
             {chatMessages.map((msg, i) => (
               <div key={i} className={cn("flex", msg.role === "user" ? "justify-end" : "justify-start")}>
-                {msg.text === "__PLACEHOLDER__" ? (
-                  /* Placeholder STRATEGOS response card per spec */
+                {msg.role === "assistant" ? (
                   <div className="rounded-lg px-3 py-2.5 max-w-[90%]" style={{ background: "#0c1117", border: "1px solid #1e2d40" }}>
                     <p className="text-[9px] font-bold mb-1" style={{ color: "#4a9eff", fontFamily: "'JetBrains Mono', monospace" }}>STRATEGOS</p>
-                    <p className="text-[10px] leading-snug mb-2" style={{ color: "#c8d6e5" }}>
-                      Intel Chat will be connected to STRATEGOS in the next build phase.
-                    </p>
-                    {/* Compact probability table */}
-                    <div className="flex gap-3 mb-2">
-                      {scenarios.map(s => (
-                        <span key={s.id} className="text-[9px] font-bold" style={{ color: scenarioColor(s.id), fontFamily: "'JetBrains Mono', monospace" }}>
-                          {s.id}: {s.probability}%
-                        </span>
-                      ))}
-                    </div>
-                    {tripwires[0] && (
-                      <p className="text-[9px]" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>
-                        Watch: {tripwires[0].title}
-                      </p>
-                    )}
-                    {baseScenario && (
-                      <p className="text-[9px] mt-1" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>
-                        {baseScenario.market_implication}
-                      </p>
-                    )}
+                    <p className="text-[10px] leading-relaxed" style={{ color: "#c8d6e5" }}>{msg.text}</p>
                   </div>
                 ) : (
                   <div
                     className="max-w-[85%] rounded-lg px-3 py-2 text-[10px] leading-relaxed"
-                    style={{
-                      background: msg.role === "user" ? "#1a2a3a" : "#0c1117",
-                      border: `1px solid ${msg.role === "user" ? "#4a9eff44" : "#1e2d40"}`,
-                      color: "#c8d6e5",
-                    }}
+                    style={{ background: "#1a2a3a", border: "1px solid #4a9eff44", color: "#c8d6e5" }}
                   >
                     {msg.text}
                   </div>
@@ -1183,13 +1337,13 @@ function IntelligencePanel() {
             <input
               value={chatInput}
               onChange={e => setChatInput(e.target.value)}
-              onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } }}
-              placeholder="Ask about the active analysis…"
+              onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void sendChat(); } }}
+              placeholder="Ask STRATEGOS about the active analysis…"
               className="flex-1 bg-transparent text-[11px] outline-none"
               style={{ color: "#f0f4f8", fontFamily: "'JetBrains Mono', monospace" }}
             />
             <button
-              onClick={sendChat}
+              onClick={() => void sendChat()}
               disabled={!chatInput.trim() || chatLoading}
               className="p-1.5 rounded transition-colors disabled:opacity-40"
               style={{ color: "#4a9eff" }}
@@ -1487,11 +1641,7 @@ export default function Home() {  const { data: channels, isLoading: channelsLoa
         )}
 
         {/* STRATEGOS Active badge */}
-        <div className="flex items-center gap-1.5 px-3 border-r shrink-0" style={{ borderColor: "oklch(0.20 0.015 260)" }}>
-          <span className="strategos-dot shrink-0" style={{ width: "5px", height: "5px", borderRadius: "50%", background: "#34d399", display: "inline-block", boxShadow: "0 0 4px #34d39980" }} />
-          <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#34d399", fontFamily: "'Syne', sans-serif" }}>STRATEGOS</span>
-          <span className="text-[9px]" style={{ color: "oklch(0.40 0.02 260)" }}>Active</span>
-        </div>
+        <StrategosActiveBadge />
 
         {/* Right panel tabs */}
         <div className="flex items-stretch h-full ml-auto border-l shrink-0" style={{ borderColor: "oklch(0.20 0.015 260)" }}>

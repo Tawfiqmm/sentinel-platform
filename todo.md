@@ -452,3 +452,20 @@
 - [ ] Trip-wire card internal zones: add 0.5px dividers between Condition / If Triggered / Action; ACTION label bolder
 - [ ] Actor credibility track: add 0.5px hairline tick marks at 25/50/75% positions
 - [ ] Source bias warning state: amber left border + amber background tint when pro-narrative >= 60%
+
+## Three High-Value Platform Features (Apr 2026)
+
+- [x] Add Russia-Ukraine analysis to DB (seed with full payload: scenarios, tripwires, signals)
+- [x] Add China-Taiwan analysis to DB (seed with full payload: scenarios, tripwires, signals)
+- [x] Platform now shows 3 corridors active simultaneously (US-Iran, Russia-Ukraine, China-Taiwan)
+- [x] Add corridor selector tab strip to IntelligencePanel (switches between all active analyses)
+- [x] STRATEGOS badge in header now shows dynamic count: "3 corridors active"
+- [x] Chat resets when switching corridors
+- [x] Wire Intel Chat to live STRATEGOS AI pipeline (trpc.intelligence.chat mutation with analysis context)
+- [x] Chat sends analysis ID + conversation history to LLM; real AI responses replace placeholder
+- [x] Add calibration tracking fields to schema: predictedProbability, actualOutcome, calibrationScore, closedAt
+- [x] Generate and apply migration SQL for calibration fields
+- [x] Add db helpers: getAllActiveStrategosAnalyses, getStrategosAnalysisById, closeStrategosAnalysis
+- [x] Add tRPC procedures: intelligence.listActive, intelligence.getById, intelligence.close
+- [x] Add calibration close dialog in IntelligencePanel (admin-only, records outcome + score)
+- [x] 6 new vitest tests for intelligence procedures (66 total, all passing)

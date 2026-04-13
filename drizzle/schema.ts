@@ -141,7 +141,7 @@ export const newsletterSubscriptions = mysqlTable("newsletter_subscriptions", {
 export type NewsletterSubscription = typeof newsletterSubscriptions.$inferSelect;
 export type InsertNewsletterSubscription = typeof newsletterSubscriptions.$inferInsert;
 
-// STRATEGOS intelligence analyses — one record is active at a time
+// STRATEGOS intelligence analyses — multiple can be active simultaneously
 export const strategosAnalyses = mysqlTable("strategos_analyses", {
   id: int("id").autoincrement().primaryKey(),
   topic: varchar("topic", { length: 255 }).notNull(),
@@ -150,6 +150,12 @@ export const strategosAnalyses = mysqlTable("strategos_analyses", {
   isActive: boolean("isActive").notNull().default(false),
   jsonPayload: json("jsonPayload").$type<Record<string, unknown>>().notNull(),
   markdownFull: text("markdownFull"),
+  // Calibration tracking — filled when analysis is closed
+  isClosed: boolean("isClosed").notNull().default(false),
+  closedAt: timestamp("closedAt"),
+  predictedProbability: int("predictedProbability"),
+  actualOutcome: varchar("actualOutcome", { length: 500 }),
+  calibrationScore: int("calibrationScore"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });

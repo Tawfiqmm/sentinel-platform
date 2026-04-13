@@ -353,6 +353,24 @@ export async function getActiveStrategosAnalysis() {
   return rows[0] ?? null;
 }
 
+/** Returns all currently active analyses (multiple can be active simultaneously) */
+export async function getAllActiveStrategosAnalyses() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(strategosAnalyses)
+    .where(eq(strategosAnalyses.isActive, true))
+    .orderBy(desc(strategosAnalyses.createdAt));
+}
+
+export async function getStrategosAnalysisById(id: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(strategosAnalyses)
+    .where(eq(strategosAnalyses.id, id))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
 export async function getAllStrategosAnalyses() {
   const db = await getDb();
   if (!db) return [];
@@ -368,9 +386,24 @@ export async function insertStrategosAnalysis(data: InsertStrategosAnalysis) {
 export async function setStrategosAnalysisActive(id: number, isActive: boolean) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  // Deactivate all first, then activate the selected one
-  if (isActive) {
-    await db.update(strategosAnalyses).set({ isActive: false });
-  }
   await db.update(strategosAnalyses).set({ isActive }).where(eq(strategosAnalyses.id, id));
+}
+
+/** Close an analysis and record calibration data */
+export async function closeStrategosAnalysis(
+  id: number,
+  data: { predictedProbability: number; actualOutcome: string; calibrationScore: number }
+) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(strategosAnalyses)
+    .set({
+      isActive: false,
+      isClosed: true,
+      closedAt: new Date(),
+      predictedProbability: data.predictedProbability,
+      actualOutcome: data.actualOutcome,
+      calibrationScore: data.calibrationScore,
+    })
+    .where(eq(strategosAnalyses.id, id));
 }

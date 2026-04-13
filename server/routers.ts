@@ -11,7 +11,8 @@ import {
   setTweetFlagged,
   getNewsletterPrefs, upsertNewsletterPrefs, getAllNewsletterSubscribers,
   getAllUsers, updateUserRole,
-  getActiveStrategosAnalysis, getAllStrategosAnalyses, insertStrategosAnalysis, setStrategosAnalysisActive,
+  getActiveStrategosAnalysis, getAllActiveStrategosAnalyses, getStrategosAnalysisById,
+  getAllStrategosAnalyses, insertStrategosAnalysis, setStrategosAnalysisActive, closeStrategosAnalysis,
 } from "./db";
 import { COOKIE_NAME } from "@shared/const";
 import { callDataApi } from "./_core/dataApi";
@@ -709,6 +710,7 @@ export const appRouter = router({
 
   // ─── Intelligence / STRATEGOS ────────────────────────────────────────────────
   intelligence: router({
+    /** Returns a single active analysis (first by date) — legacy compat */
     getAnalysis: publicProcedure.query(async () => {
       const row = await getActiveStrategosAnalysis();
       if (!row) return null;
@@ -718,34 +720,117 @@ export const appRouter = router({
         confidence: row.confidence,
         effectiveWindowDays: row.effectiveWindowDays,
         isActive: row.isActive,
+        isClosed: row.isClosed,
         payload: row.jsonPayload as Record<string, unknown>,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
       };
     }),
+    /** Returns ALL currently active analyses for multi-corridor display */
+    listActive: publicProcedure.query(async () => {
+      const rows = await getAllActiveStrategosAnalyses();
+      return rows.map(row => ({
+        id: row.id,
+        topic: row.topic,
+        confidence: row.confidence,
+        effectiveWindowDays: row.effectiveWindowDays,
+        isActive: row.isActive,
+        isClosed: row.isClosed,
+        payload: row.jsonPayload as Record<string, unknown>,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+      }));
+    }),
+    /** Returns a single analysis by ID */
+    getById: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        const row = await getStrategosAnalysisById(input.id);
+        if (!row) return null;
+        return {
+          id: row.id,
+          topic: row.topic,
+          confidence: row.confidence,
+          effectiveWindowDays: row.effectiveWindowDays,
+          isActive: row.isActive,
+          isClosed: row.isClosed,
+          predictedProbability: row.predictedProbability,
+          actualOutcome: row.actualOutcome,
+          calibrationScore: row.calibrationScore,
+          closedAt: row.closedAt,
+          payload: row.jsonPayload as Record<string, unknown>,
+          createdAt: row.createdAt,
+          updatedAt: row.updatedAt,
+        };
+      }),
+    /** Intel Chat — wired to STRATEGOS AI with dynamic analysis context */
     chat: protectedProcedure
       .input(z.object({
         message: z.string().min(1).max(2000),
+        analysisId: z.number().optional(),
         history: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string() })).optional(),
       }))
       .mutation(async ({ input }) => {
         const { invokeLLM } = await import("./_core/llm");
+        // Load the specific analysis if provided, otherwise fall back to first active
+        let row = input.analysisId ? await getStrategosAnalysisById(input.analysisId) : null;
+        if (!row) row = await getActiveStrategosAnalysis();
+        const payload = row?.jsonPayload as Record<string, unknown> | undefined;
+        const scenarios = (payload?.scenarios as Array<{ id: string; name: string; probability: number }> | undefined) ?? [];
+        const tripwires = (payload?.tripwires as Array<{ severity: string; title: string }> | undefined) ?? [];
+        const signals = (payload?.signals as Array<{ text: string; weight: string }> | undefined) ?? [];
+        const topic = row?.topic ?? "Active Geopolitical Analysis";
+        const confidence = row?.confidence ?? "MEDIUM";
+        const fulcrumConstraint = (payload?.fulcrum_constraint as string | undefined) ?? "";
+        const scenarioContext = scenarios.length > 0
+          ? scenarios.map(s => `  - Scenario ${s.id}: ${s.name} (${s.probability}%)`).join("\n")
+          : "  No scenarios loaded";
+        const tripwireContext = tripwires.length > 0
+          ? tripwires.slice(0, 3).map(t => `  - [${t.severity}] ${t.title}`).join("\n")
+          : "  No active trip-wires";
+        const signalContext = signals.length > 0
+          ? signals.slice(0, 4).map(s => `  - ${s.text} [${s.weight}]`).join("\n")
+          : "  No signals loaded";
         const systemPrompt = `You are STRATEGOS, an advanced geopolitical intelligence analyst embedded in the Sentinel platform.
-You are currently analysing the US\u2013Iran Ceasefire scenario.
-Key context:
-- 3 scenarios: Ceasefire holds (28%), Escalation to direct strikes (42%), Diplomatic off-ramp via Oman (30%)
-- Active trip-wires: USS Nimitz repositioned to Gulf (ACTIVE), Strait of Hormuz watch (WATCH), IAEA access watch (WATCH)
-- Key signals: IRGC naval exercises extended, Saudi FM in Washington, Oil +3.2%, US travel advisory
-Provide concise, analytical responses. Use precise language. Avoid speculation beyond available signals.
-Keep responses under 200 words.`;
+You are currently analysing: ${topic}
+Confidence level: ${confidence}
+${fulcrumConstraint ? `Fulcrum constraint: ${fulcrumConstraint}` : ""}
+
+Scenario probabilities:
+${scenarioContext}
+
+Active trip-wires:
+${tripwireContext}
+
+Latest signals:
+${signalContext}
+
+Provide concise, analytical responses grounded in the above context. Use precise language. Cite specific scenarios and trip-wires when relevant. Avoid speculation beyond available signals. Keep responses under 200 words. Format as plain prose — no bullet points unless listing specific items.`;
         const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
           { role: "system", content: systemPrompt },
           ...(input.history ?? []).map(h => ({ role: h.role as "user" | "assistant", content: h.content as string })),
           { role: "user", content: input.message },
         ];
         const res = await invokeLLM({ messages });
-        const reply = res.choices?.[0]?.message?.content ?? "No response from intelligence engine.";
+        const rawContent = res.choices?.[0]?.message?.content;
+        const reply = typeof rawContent === "string" ? rawContent : (Array.isArray(rawContent) ? rawContent.map((c: { type: string; text?: string }) => c.type === "text" ? (c.text ?? "") : "").join("") : "No response from intelligence engine.");
         return { reply };
+      }),
+    /** Close an analysis and record calibration outcome */
+    close: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        predictedProbability: z.number().int().min(0).max(100),
+        actualOutcome: z.string().min(1).max(500),
+        calibrationScore: z.number().int().min(0).max(100),
+      }))
+      .mutation(async ({ input }) => {
+        await closeStrategosAnalysis(input.id, {
+          predictedProbability: input.predictedProbability,
+          actualOutcome: input.actualOutcome,
+          calibrationScore: input.calibrationScore,
+        });
+        return { success: true };
       }),
   }),
 
