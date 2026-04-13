@@ -366,3 +366,10 @@
     background: #4a9eff !important;
   }
 }
+
+/* ── Analysis banner dot — outside @layer for guaranteed override ─────────── */
+span.banner-dot,
+.banner-dot {
+  background-color: #4a9eff !important;
+  background: #4a9eff !important;
+}

@@ -188,11 +188,18 @@ export default function ChannelCard({ channel, isSoloed, soloChannelId, onSolo, 
           </div>
         ) : (
           /* YouTube Player API mounts here — also handles error→offline card via innerHTML */
-          <div
-            ref={containerRef}
-            className="absolute inset-0 w-full h-full"
-            style={{ background: "#0d1219" }}
-          />
+          <>
+            <div
+              ref={containerRef}
+              className="absolute inset-0 w-full h-full"
+              style={{ background: "#0d1219" }}
+            />
+            {/* Transparent overlay blocks YouTube pause screen / logo overlay */}
+            <div
+              className="absolute inset-0 w-full h-full"
+              style={{ pointerEvents: "none", zIndex: 1, background: "transparent" }}
+            />
+          </>
         )}
 
         {/* LIVE badge */}
