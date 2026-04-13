@@ -469,3 +469,9 @@
 - [x] Add tRPC procedures: intelligence.listActive, intelligence.getById, intelligence.close
 - [x] Add calibration close dialog in IntelligencePanel (admin-only, records outcome + score)
 - [x] 6 new vitest tests for intelligence procedures (66 total, all passing)
+
+## Social Feed Grid Fix (Apr 2026)
+
+- [x] Replace flex/grid on social feed container with `display:grid; grid-template-columns: repeat(3, minmax(0, 1fr))`
+- [x] Add `overflow:hidden; white-space:nowrap; text-overflow:ellipsis; min-width:0` to feed column headers
+- [x] Add `flex-shrink:0; font-size:8px; max-width:70px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap` to stance badges

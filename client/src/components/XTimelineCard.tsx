@@ -74,7 +74,7 @@ export default function XTimelineCard({ account, tweets, isLoading, stancePill }
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0">
             <p
-              className="truncate leading-tight"
+              className="feed-column-header truncate leading-tight"
               style={{ fontFamily: "'Inter', sans-serif", fontSize: "11px", fontWeight: 600, color: "#c8d8e8" }}
             >
               {account.displayName || `@${account.username}`}
@@ -83,9 +83,9 @@ export default function XTimelineCard({ account, tweets, isLoading, stancePill }
             {/* Stance badge — prefer external stancePill prop, fall back to computed */}
             {stancePill ?? (stanceStyle && (
               <span
+                className="stance-badge"
                 style={{
                   fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: "8px",
                   fontWeight: 700,
                   textTransform: "uppercase",
                   letterSpacing: "0.3px",
@@ -94,7 +94,6 @@ export default function XTimelineCard({ account, tweets, isLoading, stancePill }
                   border: `1px solid ${stanceStyle.text}33`,
                   padding: "1px 5px",
                   borderRadius: "2px",
-                  flexShrink: 0,
                 }}
               >
                 {stanceStyle.label}

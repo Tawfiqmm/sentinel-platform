@@ -534,7 +534,7 @@ function StancePill({ stance }: { stance: string }) {
   const cfg = STANCE_CONFIG[stance] ?? STANCE_CONFIG.unknown;
   return (
     <span
-      className="text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0"
+      className="stance-badge text-[9px] font-bold px-1.5 py-0.5 rounded"
       style={{ color: cfg.color, background: cfg.bg, border: `1px solid ${cfg.color}40` }}
     >
       {cfg.label}
