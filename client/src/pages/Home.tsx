@@ -1281,23 +1281,18 @@ function SocialSignalsPanel({
         ) : activeXAccounts.length === 0 ? (
           <div className="flex items-center justify-center h-24 text-muted-foreground text-xs">No X accounts configured.</div>
         ) : (
-          <div className="flex flex-row" style={{ height: "100%", overflow: "hidden" }}>
-            {activeXAccounts.map((account, idx) => (
-              <React.Fragment key={account.id}>
-                {idx > 0 && (
-                  <div style={{ width: "1px", minWidth: "1px", background: "#1e2d40", alignSelf: "stretch", flexShrink: 0 }} />
-                )}
-                <div style={{ flex: "1 1 0", minWidth: 0, height: "280px", overflow: "hidden" }}>
-                  <CardShell style={{ height: "280px", borderRadius: 0, border: "none" }}>
-                    <XTimelineCard
-                      account={account}
-                      tweets={filteredTweets}
-                      isLoading={tweetsLoading}
-                      stancePill={<StancePill stance={account.stance ?? "unknown"} />}
-                    />
-                  </CardShell>
-                </div>
-              </React.Fragment>
+          <div className="feed-container">
+            {activeXAccounts.map((account) => (
+              <div key={account.id} className="feed-column">
+                <CardShell style={{ height: "280px", borderRadius: 0, border: "none" }}>
+                  <XTimelineCard
+                    account={account}
+                    tweets={filteredTweets}
+                    isLoading={tweetsLoading}
+                    stancePill={<StancePill stance={account.stance ?? "unknown"} />}
+                  />
+                </CardShell>
+              </div>
             ))}
           </div>
         )}

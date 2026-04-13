@@ -375,9 +375,12 @@ span.banner-dot,
 }
 
 /* ── Social tab column dividers ─────────────────────────────────────────── */
-.feed-column {
-  border-right: 1px solid #1e2d40 !important;
+.feed-container {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 100%;
+  overflow: hidden;
 }
-.feed-column:last-child {
-  border-right: none !important;
+.feed-column + .feed-column {
+  border-left: 1px solid #1e2d40;
 }
