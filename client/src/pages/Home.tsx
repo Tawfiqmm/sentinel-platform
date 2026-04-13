@@ -993,7 +993,7 @@ function IntelligencePanel() {
                           <span className="text-[10px] font-semibold leading-tight" style={{ color: col }}>{s.name}</span>
                         </div>
                         {/* 28px JetBrains Mono probability — dominant per spec */}
-                        <span style={{ fontSize: "28px", fontFamily: "'JetBrains Mono', monospace", fontWeight: 500, color: col, lineHeight: 1, letterSpacing: "-0.5px" }}>{s.probability}%</span>
+                        <span className="scenario-probability" style={{ color: col }}>{s.probability}%</span>
                       </div>
                     </div>
                     {/* Probability range + bar */}
@@ -1011,7 +1011,7 @@ function IntelligencePanel() {
                     <div className="px-2 pb-1.5">
                       <p className="text-[9px] leading-snug" style={{ color: "#c8d6e5" }}>{s.driver}</p>
                     </div>
-                    {/* Market implication — asset rows per spec */}
+                    {/* Market implication — 3-column rows: asset | arrow | outcome */}
                     {(() => {
                       // Parse: split on " · ", "; ", or ", " — whichever is present
                       const raw = s.market_implication ?? "";
@@ -1020,16 +1020,24 @@ function IntelligencePanel() {
                       return (
                         <div className="mx-2 mb-2 rounded" style={{ borderLeft: `2px solid ${col}`, background: "#07090d" }}>
                           {items.map((item, idx) => {
-                            // Direction keywords → arrow
+                            // Split item into asset name + outcome at first verb/keyword boundary
+                            // Pattern: "European energy prices stabilise" → asset="European energy prices" outcome="stabilise"
+                            // Pattern: "Russian rouble weakens" → asset="Russian rouble" outcome="weakens"
+                            // Pattern: "Risk-off across all asset classes; gold +8-12%" → treat as single outcome
                             const lc = item.toLowerCase();
-                            const isUp = /\bup\b|\brises?\b|\bstrengthen|\bappreciat|\bstabilis|\breopens|\boutperform|\bgain/.test(lc);
-                            const isDown = /\bdown\b|\bfalls?\b|\bweaken|\bdeclin|\brisk.?off|\bsell.?off|\bflight/.test(lc);
+                            const isUp = /\bstabilis|\breopens|\boutperform|\bgain|\bstrengthen|\bappreciat|\brises?|\bup\b/.test(lc);
+                            const isDown = /\bweaken|\bdeclin|\brisk.?off|\bsell.?off|\bflight|\bfalls?|\bdown\b/.test(lc);
                             const arrow = isUp ? "↑" : isDown ? "↓" : "→";
                             const arrowColor = isUp ? "#34d399" : isDown ? "#f87171" : "#f59e0b";
+                            // Split at first verb boundary to get asset vs outcome
+                            const verbMatch = item.match(/^(.*?)\s+(stabilise|reopen|weakens?|outperforms?|gains?|strengthens?|appreciat\w*|declin\w*|risk.?off|sell.?off|falls?|rises?|\+\d|\-\d)(.*)$/i);
+                            const assetName = verbMatch ? verbMatch[1].trim() : item;
+                            const outcome = verbMatch ? (verbMatch[2] + verbMatch[3]).trim() : "";
                             return (
-                              <div key={idx} className="flex items-start gap-2 px-2 py-1.5" style={{ borderBottom: idx < items.length - 1 ? "0.5px solid #1e2d4066" : "none" }}>
-                                <span className="text-[11px] font-bold shrink-0 mt-px" style={{ color: arrowColor, fontFamily: "'JetBrains Mono', monospace", lineHeight: 1 }}>{arrow}</span>
-                                <span className="text-[9px] leading-snug" style={{ color: "#c8d6e5", fontFamily: "'JetBrains Mono', monospace" }}>{item}</span>
+                              <div key={idx} className="grid px-2 py-1.5" style={{ gridTemplateColumns: "1fr 14px 1fr", borderBottom: idx < items.length - 1 ? "0.5px solid #1e2d4066" : "none", gap: "4px", alignItems: "center" }}>
+                                <span className="text-[9px] leading-snug" style={{ color: "#c8d6e5", fontFamily: "'JetBrains Mono', monospace" }}>{assetName || item}</span>
+                                <span className="text-[11px] font-bold text-center" style={{ color: arrowColor, fontFamily: "'JetBrains Mono', monospace", lineHeight: 1 }}>{arrow}</span>
+                                <span className="text-[9px] leading-snug" style={{ color: "#c8d6e5", fontFamily: "'JetBrains Mono', monospace" }}>{outcome}</span>
                               </div>
                             );
                           })}
@@ -1498,7 +1506,7 @@ function AnalyticsBottomRight() {
     <div className="flex-1 overflow-y-auto flex flex-col" style={{ minHeight: 0, borderTop: "1px solid #1e2d40" }}>
       <PanelHeader
         icon={<TrendingUp className="w-3.5 h-3.5" />}
-        label="Scenario Playbook"
+        label="Analyst Actions"
         badge={
           <span className="text-[9px] font-mono uppercase tracking-widest" style={{ color: "oklch(0.40 0.02 260)" }}>STRATEGOS</span>
         }

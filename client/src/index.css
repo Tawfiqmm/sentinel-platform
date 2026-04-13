@@ -410,3 +410,13 @@ span.banner-dot,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ── Scenario probability: 28px JetBrains Mono, dominant per spec ─────────── */
+.scenario-probability {
+  font-size: 28px !important;
+  font-family: 'JetBrains Mono', monospace !important;
+  font-weight: 500 !important;
+  line-height: 1 !important;
+  letter-spacing: -0.5px !important;
+  display: block !important;
+}

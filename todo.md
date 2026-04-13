@@ -488,3 +488,11 @@
 - [x] Market implication: restructure as asset rows (ticker | direction | note) not a sentence
 - [x] Tripwire severity: fix "ACTIVE" label to use CRITICAL/WATCH/POSITIVE from data, never "ACTIVE"
 - [x] Fill bottom-right empty space on Analytics tab with market_movements and analyst_actions from active analysis payload
+
+## Analytics Tab Round 2 Fixes (Apr 2026)
+
+- [x] Force 28px probability with .scenario-probability CSS class using !important
+- [x] Rename bottom-right section label to "ANALYST ACTIONS" only (remove "SCENARIO PLAYBOOK")
+- [x] Fix market implication rows to 3-column format: asset name left | arrow centre | outcome right
+- [x] Close button is already admin-only (user?.role === "admin" guard confirmed in code)
+- [x] IF SCENARIO B / IF SCENARIO C market movements tables already in bottom-right panel
