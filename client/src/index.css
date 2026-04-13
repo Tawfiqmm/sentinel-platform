@@ -373,3 +373,11 @@ span.banner-dot,
   background-color: #4a9eff !important;
   background: #4a9eff !important;
 }
+
+/* ── Social tab column dividers ─────────────────────────────────────────── */
+.feed-column {
+  border-right: 1px solid #1e2d40 !important;
+}
+.feed-column:last-child {
+  border-right: none !important;
+}

@@ -1283,7 +1283,7 @@ function SocialSignalsPanel({
         ) : (
           <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gridAutoRows: "280px" }}>
             {activeXAccounts.map(account => (
-              <CardShell key={account.id} style={{ height: "280px" }}>
+              <CardShell key={account.id} className="feed-column" style={{ height: "280px" }}>
                 <XTimelineCard
                   account={account}
                   tweets={filteredTweets}
