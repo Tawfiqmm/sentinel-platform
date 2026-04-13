@@ -993,7 +993,7 @@ function IntelligencePanel() {
                           <span className="text-[10px] font-semibold leading-tight" style={{ color: col }}>{s.name}</span>
                         </div>
                         {/* 28px JetBrains Mono probability — dominant per spec */}
-                        <span className="scenario-probability" style={{ color: col }}>{s.probability}%</span>
+                        <span className="scenario-probability" style={{ color: col, fontSize: "28px", fontFamily: "'JetBrains Mono', monospace", fontWeight: 500, lineHeight: 1, letterSpacing: "-0.5px" }}>{s.probability}%</span>
                       </div>
                     </div>
                     {/* Probability range + bar */}
@@ -1262,22 +1262,7 @@ function IntelligencePanel() {
                 );
               })}
 
-              {/* Analyst actions */}
-              {analystActions.length > 0 && (
-                <div>
-                  <p className="text-[9px] font-bold uppercase tracking-widest mb-2" style={{ color: "#7a95b0", fontFamily: "'JetBrains Mono', monospace" }}>Analyst actions</p>
-                  <div className="space-y-1.5">
-                    {analystActions.map((action, i) => (
-                      <div key={i} className="flex items-start gap-1.5">
-                        <span className="text-[9px] font-bold shrink-0 mt-0.5" style={{ color: "#4a9eff", fontFamily: "'JetBrains Mono', monospace", width: "12px" }}>{i + 1}.</span>
-                        <p className="text-[9px] leading-snug" style={{ color: "#c8d6e5" }}>{action}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-            </div>{/* end RIGHT column */}
+            </div>{/* end RIGHT column — analyst actions moved to bottom-right panel */}
 
           </div>{/* end 3-col grid */}
         </div>

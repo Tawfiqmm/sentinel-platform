@@ -496,3 +496,10 @@
 - [x] Fix market implication rows to 3-column format: asset name left | arrow centre | outcome right
 - [x] Close button is already admin-only (user?.role === "admin" guard confirmed in code)
 - [x] IF SCENARIO B / IF SCENARIO C market movements tables already in bottom-right panel
+
+## Analytics Tab Round 3 Fixes (Apr 2026)
+
+- [x] Broader CSS selector + inline style to force 28px on probability numbers (both class and style attribute)
+- [x] Remove analyst actions from Intelligence Panel right column (keep only in bottom-right panel)
+- [x] Close button confirmed admin-only via user?.role === "admin" guard; visible only to admin users
+- [x] Fix all Scenario A/B/C market_implication in DB: proper asset names with · separator format
